@@ -78,11 +78,10 @@ informative:
 
 --- abstract
 
-A client that has no signal that an origin supports HTTP/3 uses TCP to
-connect to it. This document describes how a client can also attempt
-HTTP/3 in that case, in parallel with TCP. The attempt sends one
-handshake flight and stops if the server does not answer, which limits
-the cost when the server does not support QUIC.
+Clients use HTTP/3 only after a server advertises it. This document
+lets a client try HTTP/3 without such an advertisement, in parallel
+with TCP. The client sends one QUIC handshake flight and gives up if
+the server does not answer.
 
 
 --- middle
