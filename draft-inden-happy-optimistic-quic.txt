@@ -13,20 +13,11 @@ Expires: 24 June 2027
 
 Abstract
 
-   An HTTP client that knows nothing about the protocols an origin
-   supports uses TCP for its first connection to that origin.  HTTP/3 is
-   used only once the origin advertises it, with an Alt-Svc header field
-   on an earlier response or with an HTTPS DNS record.
-
-   This document specifies Optimistic QUIC.  When a client has no signal
-   about HTTP/3 support for an "https" origin, it makes one HTTP/3
-   connection attempt in parallel with its usual TCP attempts.  The
-   attempt sends a single handshake flight and is never retransmitted.
-   A client that gets no answer before its first probe timeout abandons
-   the attempt without sending anything further.  This bounds the cost
-   of the attempt against servers that do not support QUIC.  An origin
-   opts out by advertising its protocols without HTTP/3, or by not
-   answering QUIC on its port.
+   A client that has no signal that an origin supports HTTP/3 uses TCP
+   to connect to it.  This document describes how a client can also
+   attempt HTTP/3 in that case, in parallel with TCP.  The attempt sends
+   one handshake flight and stops if the server does not answer, which
+   limits the cost when the server does not support QUIC.
 
 About This Document
 
@@ -80,117 +71,58 @@ Copyright Notice
 Table of Contents
 
    1.  Introduction
-     1.1.  Relationship to Happy Eyeballs
-     1.2.  Scope
    2.  Conventions and Definitions
-   3.  Starting an Optimistic Attempt
-   4.  Making an Optimistic Attempt
-     4.1.  Endpoint
-     4.2.  Timing
-     4.3.  Single Handshake Flight
-     4.4.  Leaving Single-Flight Mode
-     4.5.  Outcome
-   5.  Interaction with Happy Eyeballs
-     5.1.  New DNS Answers
-     5.2.  Encrypted Client Hello
-   6.  Operational Considerations
-     6.1.  Opting Out
-     6.2.  Gradual Deployment of HTTP/3
-     6.3.  Cost
-     6.4.  Networks
-   7.  Security Considerations
-   8.  Privacy Considerations
-   9.  Implementation Status
-   10. IANA Considerations
-   11. References
-     11.1.  Normative References
-     11.2.  Informative References
-   Appendix A.  Precedent: HTTPS by Default
-   Open Questions
+   3.  Client Behavior
+     3.1.  Conditions
+     3.2.  Starting the Attempt
+     3.3.  Single Handshake Flight
+     3.4.  Outcome
+   4.  Operational Considerations
+   5.  Security Considerations
+   6.  Privacy Considerations
+   7.  IANA Considerations
+   8.  Implementation Status
+   9.  References
+     9.1.  Normative References
+     9.2.  Informative References
    Acknowledgments
    Author's Address
 
 1.  Introduction
 
-   HTTP/3 [HTTP3] runs over QUIC [QUIC].  Because QUIC runs over UDP and
-   earlier versions of HTTP run over TCP, a client has to decide which
-   transport to use before it sends its first packet.  Today, a client
-   learns that an origin supports HTTP/3 in one of two ways:
+   A client that connects to an "https" origin has to choose between
+   HTTP/3 [HTTP3] over QUIC and earlier versions of HTTP over TCP.  It
+   learns that an origin supports HTTP/3 from an Alt-Svc header field
+   [ALTSVC] or from an HTTPS record [SVCB].  Without either, the client
+   uses TCP.
 
-   *  An Alt-Svc header field [ALTSVC] on an earlier HTTP response.
-      This only helps connections that follow a connection over TCP.
+   Most connections have no such signal.  In one measurement, 56% of
+   connections that Firefox made had none, and only 10% learned about
+   HTTP/3 from an HTTPS record before connecting [FF-IETF127].  An Alt-
+   Svc header field only helps after a first connection over TCP.  A
+   QUIC handshake takes one round trip, while TCP with TLS [TLS] takes
+   two, so the first connection is slower than it needs to be.
 
-   *  An HTTPS DNS record [SVCB] that lists "h3" in its "alpn"
-      parameter.  This helps from the first connection, but only for
-      origins that publish such a record, and only for clients that can
-      resolve it.
+   Section 3.1 of [HTTP3] allows a client to try QUIC without a signal.
+   However, a client that tries QUIC with every server retransmits its
+   handshake to servers that never answer.
 
-   Without either signal, the client uses TCP.  This document calls the
-   absence of both "no signal".
+   This document defines optimistic attempts, which limit that cost.  A
+   client attempts HTTP/3 alongside its TCP attempts.  It sends one
+   handshake flight and does not retransmit it.  If the server does not
+   answer before the first probe timeout, the client abandons the
+   attempt.  The TCP attempts are not affected, so a failed attempt does
+   not delay the connection.
 
-   No signal is the common case.  In Firefox 160 Release, 56% of
-   connections had no HTTP/3 signal at all, and only 10% learned about
-   HTTP/3 from an HTTPS record before connecting [FF-IETF127].  Some
-   clients cannot resolve HTTPS records at all.  On Windows 10, the
-   system DNS API does not return HTTPS records to applications
-   [FF-WIN10-HTTPS].  Windows 10 accounts for roughly 30% of Firefox
-   desktop clients [FF-WIN10-STUB].  Unless these clients use DNS over
-   HTTPS, they only use HTTP/3 after a first connection over TCP has
-   delivered an Alt-Svc header field.  On Firefox Nightly, about 13% of
-   navigations used HTTP/3 on Windows 10, compared to about 23% on
-   Windows 11 [FF-WIN10-STUB].
+   An origin that does not want HTTP/3 opts out by advertising its
+   protocols without HTTP/3, or by not answering QUIC.
 
-   The first connection matters for latency.  QUIC combines the
-   transport and cryptographic handshakes, so it needs one round trip
-   before the client can send a request, while TCP with TLS 1.3 [TLS]
-   needs two.  In Firefox 159 Release, the median connection setup time
-   to servers that support HTTP/3 was 67 milliseconds over TCP and TLS,
-   and 28 milliseconds over QUIC [FF-SETUP].  (The TCP side of this
-   comparison is mostly first visits, before Alt-Svc is known, and
-   fallbacks from HTTP/3.)
+   Browsers made a similar change for HTTPS.  At first, a site opted in
+   to HTTPS with HTTP Strict Transport Security [HSTS].  Later, browsers
+   tried HTTPS first and fell back to HTTP [CHROME-90] [FIREFOX-136].
 
-   Section 3.1 of [HTTP3] already allows a client to attempt HTTP/3
-   directly, by establishing a QUIC connection to the address and port
-   of an "https" URI, and it says that a client SHOULD fall back to TCP
-   when this fails.  It does not say when such an attempt is worth
-   making, how long the client waits for an answer, or how an operator
-   can avoid the attempts.  A client that simply treats every origin as
-   an HTTP/3 origin retransmits its Initial packets to servers that will
-   never answer them.
-
-   This document specifies a bounded way to make such an attempt, called
-   Optimistic QUIC.  When there is no signal, the client makes one extra
-   HTTP/3 connection attempt in parallel with its usual TCP attempts.
-   The client sends its first handshake flight once and never
-   retransmits it.  If the server sends nothing back before the first
-   probe timeout, the client abandons the attempt.  The TCP attempts run
-   exactly as they would without the optimistic attempt, so a failed
-   optimistic attempt does not delay the connection.
-
-   This only requires a change to clients.  [ADOPTION] observes that a
-   transition is easiest when a change made by one party benefits that
-   party.  A server operator that has already deployed HTTP/3 benefits
-   from Optimistic QUIC without publishing anything.  The web made a
-   similar change when browsers started to try HTTPS before HTTP, which
-   Appendix A describes.
-
-1.1.  Relationship to Happy Eyeballs
-
-   Happy Eyeballs Version 3 [HEV3] defines how a client races connection
-   attempts across address families, transport protocols and the
-   endpoints described by SVCB and HTTPS records.  When there is no
-   signal, all endpoints a client resolves for an "https" origin support
-   only TCP-based versions of HTTP, as far as the client knows.  This
-   document adds one connection attempt to that race.  It does not
-   change the order or timing of any other attempt.
-
-1.2.  Scope
-
-   This document applies to HTTP clients that support HTTP/3 and connect
-   directly to the server of an "https" origin.  Connections through an
-   HTTP proxy, including proxies that support UDP proxying
-   [CONNECT-UDP], are out of scope.  HTTP/3 cannot serve "http" URIs
-   directly (Section 3.1.2 of [HTTP3]), so they are out of scope too.
+   This document does not change how a client uses a signal.
+   Connections through a proxy are out of scope.
 
 2.  Conventions and Definitions
 
@@ -200,366 +132,154 @@ Table of Contents
    BCP 14 [RFC2119] [RFC8174] when, and only when, they appear in all
    capitals, as shown here.
 
-   This document uses the terms "endpoint", "Connection Attempt Delay"
-   and "Resolution Delay" as defined in [HEV3], and the terms
-   "ServiceMode" and "SVCB ALPN set" as defined in [SVCB].
+   This document uses terms from [HEV3].
 
-   Signal:  Information that tells the client which application
-      protocols an origin supports.  In this document, a signal is
-      either a valid Alt-Svc entry for the origin (Section 2.2 of
-      [ALTSVC]), or a ServiceMode HTTPS record for the origin ([SVCB]).
-      A signal can list HTTP/3, or it can list only other protocols.
+   Signal:  A valid Alt-Svc entry for the origin, or a ServiceMode HTTPS
+      record for the origin.  A signal might or might not list HTTP/3.
 
    Optimistic attempt:  An HTTP/3 connection attempt that a client makes
-      without a signal, as specified in this document.
+      without a signal.
 
-   Single-flight mode:  The state of an optimistic attempt from the time
-      it sends its first packet until it receives a response from the
-      server.
+3.  Client Behavior
 
-3.  Starting an Optimistic Attempt
+3.1.  Conditions
 
-   A client MAY make an optimistic attempt for a connection to an origin
-   when all of the following are true:
+   A client MAY make an optimistic attempt to an "https" origin for
+   which it has no signal.
 
-   1.  The origin's scheme is "https".
+   A pending, failed, or negative HTTPS query is not a signal.  A stale
+   HTTPS record that a client uses while it waits for a fresh one
+   [OPTIMISTIC-DNS] is a signal.
 
-   2.  The client supports HTTP/3, and HTTP/3 is not disabled for the
-       connection.
+   A client MUST NOT make an optimistic attempt if it has a signal.  A
+   signal that does not list HTTP/3 means that the origin has opted out.
 
-   3.  The client connects directly to the origin's server, not through
-       a proxy.
+   A client MUST NOT make more than one optimistic attempt for each
+   connection that it establishes.  This limits the cost to one flight
+   when the server does not speak QUIC.
 
-   4.  The client has no signal for the origin.  In particular:
+3.2.  Starting the Attempt
 
-       *  The client has no valid Alt-Svc entry for the origin, whether
-          or not that entry lists HTTP/3.
+   The client makes the optimistic attempt to the first address of the
+   preferred address family, sorted as in Section 5 of [HEV3].  It uses
+   the port of the origin and the "h3" ALPN token, as in Section 3.1 of
+   [HTTP3].
 
-       *  The client has not received a ServiceMode HTTPS record for the
-          origin.  A pending HTTPS query, a negative answer, a failed
-          query or a query that the client cannot make is not a signal.
-          A stale HTTPS record that the client uses while it waits for a
-          fresh one, as described in [OPTIMISTIC-DNS], is a signal.
+   The client starts the optimistic attempt at the same time as the
+   first TCP attempt.  The optimistic attempt does not count as an
+   attempt when the client applies the Connection Attempt Delay or its
+   lower bound (Section 6 of [HEV3]).  Every other attempt starts when
+   it would start without the optimistic attempt.
 
-   A client MUST NOT make an optimistic attempt when it has a signal for
-   the origin.  When the signal lists HTTP/3, the client attempts HTTP/3
-   as the signal describes, following [HEV3].  When the signal does not
-   list HTTP/3, the origin has opted out, and the client uses only the
-   protocols that the signal lists.
+   That lower bound protects against congestion collapse.  An optimistic
+   attempt does not add to this risk, because it never retransmits.
 
-   A client MUST NOT make more than one optimistic attempt per
-   connection establishment, that is, per run of the Happy Eyeballs
-   algorithm [HEV3].
+   If the client has to wait for an HTTPS record before it sends a TLS
+   ClientHello (Section 6.3 of [HEV3]), it also waits before it starts
+   the optimistic attempt.
 
-   The requirements of Section 6.3 of [HEV3] that make a client pend the
-   TLS handshake until SVCB responses arrive, for example to use
-   Encrypted Client Hello [ECH], apply to the optimistic attempt as to
-   any other QUIC connection attempt.  A client that has to pend the
-   handshake starts the optimistic attempt only once it knows that there
-   is no ServiceMode HTTPS record for the origin, or once it has given
-   up waiting for one.
+3.3.  Single Handshake Flight
 
-4.  Making an Optimistic Attempt
+   The client sends its first flight of Initial packets as for any QUIC
+   connection.  Until the server answers, the client MUST NOT retransmit
+   these packets, and it MUST NOT send probe packets when the probe
+   timeout (PTO) expires (Section 6.2 of [QUIC-RECOVERY]).
 
-4.1.  Endpoint
+   If the first PTO expires before the server answers, the client
+   abandons the attempt.  It does not send a CONNECTION_CLOSE frame,
+   because the server has not answered.
 
-   The client makes the optimistic attempt to the first IP address of
-   the preferred address family in the list that Section 5 of [HEV3]
-   produces.  If there is no address of the preferred address family,
-   the client uses the first address of the other family.  The UDP port
-   is the port of the origin, explicit or the default port for "https"
-   (Section 3.1 of [HTTP3]).  The client uses the "h3" ALPN token in the
-   TLS handshake.
+   Any packet from the server for the connection counts as an answer,
+   including Version Negotiation and Retry packets ([QUIC]).  The packet
+   shows that the server speaks QUIC.  From then on, the attempt
+   continues as an ordinary QUIC connection attempt, with the usual loss
+   recovery.  If the client starts a new connection after Version
+   Negotiation, that connection is an ordinary QUIC connection attempt
+   too.
 
-   The client makes only one optimistic attempt, to one address.  If the
-   attempt fails because of a broken address family, the TCP attempts
-   still cover the other addresses.
+3.4.  Outcome
 
-4.2.  Timing
+   If the optimistic attempt succeeds first, the client uses it, as with
+   any attempt in [HEV3].
 
-   The client starts the optimistic attempt when it starts the first
-   connection attempt of Section 6 of [HEV3].  It MAY send the first
-   packet of the optimistic attempt shortly before or after the first
-   packet of that attempt, for example to avoid sending both in a burst,
-   as Section 6 of [HEV3] suggests.
+   If the optimistic attempt fails, the client only learns that the
+   server did not answer at that time.  A client MUST NOT let a failed
+   optimistic attempt prevent HTTP/3 attempts that a later signal asks
+   for, such as an Alt-Svc header field in a response over TCP.  A
+   server that did not answer once might answer later.
 
-   The optimistic attempt does not take part in the timing of other
-   attempts:
+   If an HTTPS record that lists HTTP/3 arrives after the optimistic
+   attempt started, the client attempts HTTP/3 as the record describes.
+   The record can name a different target or port, so the optimistic
+   attempt does not replace these attempts.
 
-   *  The client does not count the optimistic attempt as an attempt in
-      progress when it computes the Connection Attempt Delay, or when it
-      applies the lower bounds on that delay.  Every other attempt
-      starts at the time it would start without the optimistic attempt.
+4.  Operational Considerations
 
-   *  The optimistic attempt does not wait for any other attempt.
+   An operator that does not want clients to attempt HTTP/3 can:
 
-   The lower bound on the Connection Attempt Delay exists to avoid
-   congestion collapse under high packet loss (Section 6 of [HEV3]).
-   The optimistic attempt does not add to that risk, because it sends
-   only one flight, which it never retransmits.
-
-4.3.  Single Handshake Flight
-
-   The optimistic attempt starts in single-flight mode.  It sends the
-   client's first handshake flight as it would for any new QUIC
-   connection: Initial packets that carry the TLS ClientHello, in UDP
-   datagrams that are padded to at least 1200 bytes (Section 14.1 of
-   [QUIC]).
-
-   While in single-flight mode, the client:
-
-   *  MUST NOT retransmit any packet of its first flight;
-
-   *  MUST NOT send probe packets when the probe timeout (PTO)
-      (Section 6.2 of [QUIC-RECOVERY]) expires.
-
-   The client computes the PTO as it would for any new QUIC connection.
-   Without an earlier RTT sample, the first PTO expires after about one
-   second (Section 6.2.2 of [QUIC-RECOVERY]).
-
-   When the first PTO expires while the attempt is still in single-
-   flight mode, the client abandons the attempt.  It discards the
-   connection state without sending a CONNECTION_CLOSE frame or any
-   other packet.  The server has not answered, so there is likely nobody
-   to inform.
-
-   The client MAY abandon the attempt earlier when it receives an
-   indication that no server is listening, such as an ICMP Port
-   Unreachable message.  Such an indication is treated as an explicit
-   error in the sense of Section 6 of [HEV3], but it does not affect the
-   timing of other attempts.
-
-4.4.  Leaving Single-Flight Mode
-
-   When the client receives a datagram from the server's address and
-   port that contains a QUIC packet for the connection, the attempt
-   leaves single-flight mode.  This includes a Version Negotiation
-   packet (Section 6 of [QUIC]), a Retry packet (Section 17.2.5 of
-   [QUIC]) and packets that the client cannot decrypt yet.  Any such
-   packet shows that something on the server's address and port answers
-   QUIC.
-
-   Once the attempt has left single-flight mode, it continues as an
-   ordinary QUIC connection attempt.  Loss detection and recovery follow
-   [QUIC-RECOVERY], including probes on PTO expiry.
-
-   When a Version Negotiation packet makes the client start a new
-   connection with another QUIC version (Section 6.2 of [QUIC]), or when
-   the client uses compatible version negotiation [QUIC-VN], the new
-   connection is an ordinary QUIC connection attempt and does not start
-   in single-flight mode.
-
-4.5.  Outcome
-
-   The client determines whether the optimistic attempt succeeded as for
-   any QUIC connection attempt (Section 6.1 of [HEV3]).
-
-   When the optimistic attempt succeeds first, the client uses it and
-   cancels the other attempts as described in Section 6 of [HEV3].
-
-   When another attempt succeeds first, the client cancels the
-   optimistic attempt, or lets it continue in the background, as
-   Section 6 of [HEV3] describes for preferred attempts that are still
-   in progress.
-
-   When the optimistic attempt fails, the client only learns that the
-   server did not answer QUIC at that address and port at that time.  A
-   failed optimistic attempt MUST NOT prevent HTTP/3 attempts that a
-   signal received later calls for, such as an Alt-Svc header field on
-   the response that the TCP connection delivers.
-
-   A client MAY remember that an optimistic attempt to an origin failed,
-   and skip optimistic attempts to that origin for a while.  This lowers
-   the cost for origins without HTTP/3, but delays the discovery of
-   HTTP/3 once the origin deploys it.  Such state is subject to the same
-   rules as other historical data in Section 5.3 of [HEV3]: it is
-   partitioned like other privacy-sensitive state, scoped to the
-   network, and eventually ignored, so that clients converge to the same
-   behavior.
-
-   Once an optimistic attempt succeeds, the client handles any Alt-Svc
-   header field or HTTPS record it receives as usual.
-
-5.  Interaction with Happy Eyeballs
-
-5.1.  New DNS Answers
-
-   An HTTPS record can arrive after the client has started an optimistic
-   attempt.  The record is a signal, and the client handles it as
-   Section 7 of [HEV3] describes for any new answer.
-
-   If the record lists HTTP/3, the client attempts HTTP/3 to the
-   endpoints the record describes.  The optimistic attempt does not
-   count as an attempt to any of these endpoints, because the record can
-   name another target, another port or an ECH configuration.  Both
-   attempts can run in parallel.
-
-   If the record does not list HTTP/3, the client MAY abandon the
-   optimistic attempt.  If the attempt goes on and succeeds, the client
-   has reached a server that is authoritative for the origin
-   (Section 3.1 of [HTTP3]), and can use it.
-
-5.2.  Encrypted Client Hello
-
-   Without an HTTPS record, the client has no ECH configuration for the
-   origin, so the optimistic attempt does not use ECH.  The TCP attempts
-   are in the same position.
-
-6.  Operational Considerations
-
-6.1.  Opting Out
-
-   An operator that does not want clients to attempt HTTP/3 to an origin
-   has three options:
-
-   *  Publish a ServiceMode HTTPS record for the origin whose SVCB ALPN
-      set does not include "h3", for example:
+   *  publish an HTTPS record whose "alpn" parameter does not include
+      "h3", such as:
 
       example.com. 3600 IN HTTPS 1 . alpn=h2
 
-   *  Send an Alt-Svc header field whose alternatives do not include
-      "h3".  Note that "Alt-Svc: clear" removes the client's Alt-Svc
-      entries (Section 3 of [ALTSVC]) and so leaves the client without a
-      signal.
+   *  send an Alt-Svc header field that does not list "h3"; or
 
-   *  Not answer QUIC on the origin's UDP port.  A server that does not
-      listen on that port costs the client one unanswered flight per
-      connection establishment, or less if the server's host sends an
-      ICMP Port Unreachable message.
+   *  not answer QUIC on the port of the origin.
 
-   A QUIC server that listens on the port, but does not want to serve an
-   origin over HTTP/3, for example because it serves HTTP/3 for other
-   origins on a shared address, can close the connection during the
-   handshake.  The client then falls back to TCP right away, instead of
-   after a PTO.
+   A server that does not answer costs the client one flight.  That is
+   one or more UDP datagrams of at least 1200 bytes.  With a post-
+   quantum key share such as X25519MLKEM768 [ECDHE-MLKEM], the flight is
+   two datagrams, about 2.4 kilobytes.
 
-6.2.  Gradual Deployment of HTTP/3
+   Operators often deploy HTTP/3 to a small share of clients first.
+   With optimistic attempts, any client can reach a server that answers
+   QUIC.  An operator keeps control by advertising protocols without
+   HTTP/3 to the clients that it does not want on HTTP/3.  However, this
+   does not reach clients that cannot resolve HTTPS records and have not
+   received an Alt-Svc header field.
 
-   Operators often roll out HTTP/3 gradually, by advertising it to a
-   part of their clients first.  Optimistic QUIC removes part of this
-   control: a client can reach HTTP/3 on any server that answers QUIC on
-   the origin's port, whether or not the operator advertised it.  This
-   concern was raised at the HAPPY working group meeting at IETF 127
-   [HAPPY-IETF127-MINUTES].
+5.  Security Considerations
 
-   An operator can keep control by advertising its protocols without
-   HTTP/3 to the clients it does not want on HTTP/3, as Section 6.1
-   describes, and with HTTP/3 to the others.  This does not reach
-   clients that cannot resolve HTTPS records and have not yet received
-   an Alt-Svc header field from the origin.  For these clients, the
-   operator controls HTTP/3 only through whether its servers answer
-   QUIC.
+   The client authenticates the server as for any HTTP/3 connection
+   (Section 3.1 of [HTTP3]).  The TCP attempts run as they would without
+   the optimistic attempt.  An attacker that blocks the optimistic
+   attempt leaves the client on TCP.
 
-6.3.  Cost
+   An attacker that can inject a packet, such as a Version Negotiation
+   packet, can turn the optimistic attempt into an ordinary QUIC
+   connection attempt.  The attempt then costs as much as any QUIC
+   connection attempt, but no more.
 
-   Against a server that does not answer, an optimistic attempt costs
-   one handshake flight.  That is one or more UDP datagrams of at least
-   1200 bytes each.  A ClientHello with a post-quantum hybrid key share,
-   such as X25519MLKEM768 [ECDHE-MLKEM], does not fit into one datagram,
-   so the flight is two datagrams, about 2.4 kilobytes.  The client
-   sends this once per connection establishment to an origin without a
-   signal, unless it remembers failed attempts.
-
-   Against a server that answers QUIC, the optimistic attempt is an
-   ordinary QUIC connection attempt, with an extra TCP connection
-   attempt running in parallel, as with any HTTP/3 attempt that races
-   TCP.
-
-6.4.  Networks
-
-   Networks that block UDP cause the optimistic attempt to fail.  The
-   TCP attempts proceed as without the optimistic attempt.
-
-   Some firewalls and intrusion detection systems might treat QUIC
-   traffic to servers that never offered QUIC as unusual.  The traffic
-   is bounded to one flight per connection establishment.
-
-7.  Security Considerations
-
-   An optimistic attempt does not change how a client authenticates the
-   server.  The client validates the server certificate as for any
-   HTTP/3 connection, and only a server that holds a certificate for the
-   origin is authoritative for it (Section 3.1 of [HTTP3]).
-
-   An optimistic attempt does not weaken the TCP attempts, which run as
-   they would without it.  An attacker that blocks or drops the
-   optimistic attempt leaves the client where it would be without this
-   document.
-
-   An attacker that can inject packets can take the attempt out of
-   single-flight mode, for example with a forged Version Negotiation
-   packet.  The attempt then continues as an ordinary QUIC connection
-   attempt, which costs the client its normal handshake retransmissions,
-   but no more.  The protections against version downgrade in [QUIC] and
-   [QUIC-VN] still apply.
-
-   An attacker that can forge ICMP messages can make the client abandon
-   the attempt early, which also leaves the client on TCP.
-
-   A client sends an optimistic attempt to the address it resolved for
-   the origin.  An attacker that controls the DNS for a name, and can
-   make a client connect to that name, can direct a handshake flight at
-   any address.  The same attacker can already do this, with
+   An attacker that controls the DNS for a name can direct an optimistic
+   attempt at any address.  The same attacker can already do this, with
    retransmissions, by publishing an HTTPS record that lists "h3".
-   Optimistic QUIC sends less, because it never retransmits.
 
-   As with any connection attempt in [HEV3], the client MUST NOT reuse
-   key shares, connection IDs or Initial packets across the optimistic
-   attempt and other attempts.
+6.  Privacy Considerations
 
-8.  Privacy Considerations
+   Initial packets are protected with keys that any observer can derive
+   (Section 5.2 of [QUIC-TLS]).  An optimistic attempt therefore reveals
+   the same information, such as the server name, as a TLS ClientHello
+   over TCP.
 
-   The Initial packets of a QUIC connection are protected with keys that
-   any observer can derive (Section 5.2 of [QUIC-TLS]).  The optimistic
-   attempt therefore exposes the same information as a TLS ClientHello
-   over TCP, such as the server name, to the same observers.
+   An observer can tell that a client makes optimistic attempts, because
+   it sends QUIC to servers that never advertised it.
 
-   The optimistic attempt goes to an address that the client would
-   contact anyway over TCP.  It does not tell an observer about any
-   destination it would not otherwise learn about.
-
-   An observer can tell that a client implements Optimistic QUIC,
-   because the client sends QUIC to servers that never advertised it.
-   This adds to what an observer can learn about the client software.
-
-   State about failed optimistic attempts, if a client keeps it, reveals
-   which origins a client has visited.  It is handled as described in
-   Section 4.5.
-
-9.  Implementation Status
-
-   *RFC Editor's note:* Please remove this section prior to publication.
-
-   This section records the status of known implementations, as
-   described in [IMPL-STATUS].
-
-   Firefox implements Optimistic QUIC behind a preference that is off by
-   default [FF-1914201].  The implementation spans three components:
-
-   *  neqo, Firefox's QUIC implementation, adds an option for a single
-      handshake flight.  A client with this option closes the
-      connection, without sending anything, when the first PTO expires
-      before it has received any packet [NEQO-4401].
-
-   *  happy-eyeballs, Firefox's implementation of [HEV3], adds one
-      optimistic HTTP/3 attempt when there is no Alt-Svc entry and no
-      ServiceMode HTTPS record.  The attempt goes to the first address
-      of the preferred address family and does not delay other attempts
-      [HE-167].
-
-   *  Firefox itself counts the outcome of every HTTP/3 attempt by its
-      signal.  A failed optimistic attempt does not exclude HTTP/3 for
-      the origin.
-
-   At the time of writing, these changes are under review.
-
-10.  IANA Considerations
+7.  IANA Considerations
 
    This document has no IANA actions.
 
-11.  References
+8.  Implementation Status
 
-11.1.  Normative References
+   *RFC Editor's note:* Please remove this section prior to publication.
+
+   This section follows [IMPL-STATUS].  Firefox implements optimistic
+   attempts behind a preference that is off by default.  The single
+   handshake flight is in neqo [NEQO-4401], and the optimistic attempt
+   is in happy-eyeballs [HE-167].  Both are under review.
+
+9.  References
+
+9.1.  Normative References
 
    [ALTSVC]   Nottingham, M., McManus, P., and J. Reschke, "HTTP
               Alternative Services", RFC 7838, DOI 10.17487/RFC7838,
@@ -585,10 +305,6 @@ Table of Contents
               and Congestion Control", RFC 9002, DOI 10.17487/RFC9002,
               May 2021, <https://www.rfc-editor.org/rfc/rfc9002>.
 
-   [QUIC-TLS] Thomson, M., Ed. and S. Turner, Ed., "Using TLS to Secure
-              QUIC", RFC 9001, DOI 10.17487/RFC9001, May 2021,
-              <https://www.rfc-editor.org/rfc/rfc9001>.
-
    [RFC2119]  Bradner, S., "Key words for use in RFCs to Indicate
               Requirement Levels", BCP 14, RFC 2119,
               DOI 10.17487/RFC2119, March 1997,
@@ -603,36 +319,12 @@ Table of Contents
               Resource Records)", RFC 9460, DOI 10.17487/RFC9460,
               November 2023, <https://www.rfc-editor.org/rfc/rfc9460>.
 
-11.2.  Informative References
-
-   [ADOPTION] Thaler, D., Ed., "Planning for Protocol Adoption and
-              Subsequent Transitions", RFC 8170, DOI 10.17487/RFC8170,
-              May 2017, <https://www.rfc-editor.org/rfc/rfc8170>.
-
-   [CHROME-68]
-              Google, "A secure web is here to stay", 8 February 2018,
-              <https://security.googleblog.com/2018/02/a-secure-web-is-
-              here-to-stay.html>.
+9.2.  Informative References
 
    [CHROME-90]
               Google, "A safer default for navigation: HTTPS", 23 March
               2021, <https://blog.chromium.org/2021/03/a-safer-default-
               for-navigation-https.html>.
-
-   [CHROME-115]
-              Thompson, C., "Intent to Ship: HTTPS Upgrades", 24 May
-              2023, <https://groups.google.com/a/chromium.org/g/blink-
-              dev/c/cAS525en8XE>.
-
-   [CHROME-154]
-              Thompson, C., Acer, M. E., Chen, S., DeBlasio, J., Stark,
-              E., and D. Adrian, "HTTPS by default", 28 October 2025,
-              <https://blog.google/security/https-by-defau/>.
-
-   [CONNECT-UDP]
-              Schinazi, D., "Proxying UDP in HTTP", RFC 9298,
-              DOI 10.17487/RFC9298, August 2022,
-              <https://www.rfc-editor.org/rfc/rfc9298>.
 
    [ECDHE-MLKEM]
               Kwiatkowski, K., Kampanakis, P., Westerbaan, B., and D.
@@ -642,84 +334,30 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-ietf-tls-
               ecdhe-mlkem-05>.
 
-   [ECH]      Rescorla, E., Oku, K., Sullivan, N., and C. A. Wood, "TLS
-              Encrypted Client Hello", RFC 9849, DOI 10.17487/RFC9849,
-              March 2026, <https://www.rfc-editor.org/rfc/rfc9849>.
-
-   [FF-1914201]
-              Mozilla, "Optimistic HTTP/3",
-              <https://bugzilla.mozilla.org/show_bug.cgi?id=1914201>.
-
-   [FF-H3-SHARE]
-              Mozilla, "GLAM: networking.http_response_version",
-              <https://glam.telemetry.mozilla.org/fog/probe/
-              networking_http_response_version/explore>.
-
-   [FF-IETF126]
-              Inden, M., "A Browser's Perspective: Firefox Networking
-              Telemetry", IETF 126 MAPRG, July 2026,
-              <https://datatracker.ietf.org/meeting/126/materials/
-              slides-126-maprg-updated-a-browsers-perspective-surprises-
-              and-insights-from-firefox-networking-telemetry>.
-
    [FF-IETF127]
               Inden, M., "Happy Eyeballs v3 in Firefox: update since
-              IETF 126", IETF 127 HAPPY, 16 November 2026,
+              IETF 126", 16 November 2026,
               <https://datatracker.ietf.org/meeting/127/materials/
               slides-127-happy-firefox-partial-rollout-report-01>.
-
-   [FF-SETUP] Inden, M., "Save a round trip: With HTTP/3 and Happy
-              Eyeballs v3", performance.now() 2026, Amsterdam, 20
-              November 2026,
-              <https://mxinden-bot.github.io/slides/15-perfnow/>.
-
-   [FF-WIN10-HTTPS]
-              Mozilla, "Add pref for resolving HTTPS records using
-              native resolver on win 10", 8 January 2024,
-              <https://bugzilla.mozilla.org/show_bug.cgi?id=1873461>.
-
-   [FF-WIN10-STUB]
-              Mozilla, "best-effort HTTPS RR stub resolver on <= Windows
-              10 (work around broken DnsQuery_A)", 17 July 2026,
-              <https://bugzilla.mozilla.org/show_bug.cgi?id=2055908>.
 
    [FIREFOX-136]
               Mozilla, "Firefox 136.0 Release Notes", 4 March 2025,
               <https://www.mozilla.org/en-US/firefox/136.0/
               releasenotes/>.
 
-   [HAPPY-IETF127-MINUTES]
-              IETF HAPPY Working Group, "HAPPY Working Group, IETF 127,
-              Minutes", 16 November 2026, <https://github.com/ietf-wg-
-              happy/wg-materials/blob/main/ietf127/minutes.md>.
-
    [HE-167]   Mozilla, "Optimistic QUIC",
               <https://github.com/mozilla/happy-eyeballs/pull/167>.
-
-   [HEV2]     Schinazi, D. and T. Pauly, "Happy Eyeballs Version 2:
-              Better Connectivity Using Concurrency", RFC 8305,
-              DOI 10.17487/RFC8305, December 2017,
-              <https://www.rfc-editor.org/rfc/rfc8305>.
 
    [HSTS]     Hodges, J., Jackson, C., and A. Barth, "HTTP Strict
               Transport Security (HSTS)", RFC 6797,
               DOI 10.17487/RFC6797, November 2012,
               <https://www.rfc-editor.org/rfc/rfc6797>.
 
-   [HTTP]     Fielding, R., Ed., Nottingham, M., Ed., and J. Reschke,
-              Ed., "HTTP Semantics", STD 97, RFC 9110,
-              DOI 10.17487/RFC9110, June 2022,
-              <https://www.rfc-editor.org/rfc/rfc9110>.
-
    [IMPL-STATUS]
               Sheffer, Y. and A. Farrel, "Improving Awareness of Running
               Code: The Implementation Status Section", BCP 205,
               RFC 7942, DOI 10.17487/RFC7942, July 2016,
               <https://www.rfc-editor.org/rfc/rfc7942>.
-
-   [LE-2016]  Aas, J., "Progress Towards 100% HTTPS, June 2016", 22 June
-              2016, <https://letsencrypt.org/2016/06/22/https-progress-
-              june-2016>.
 
    [NEQO-4401]
               Mozilla, "feat(transport): add single handshake flight
@@ -732,95 +370,18 @@ Table of Contents
               <https://datatracker.ietf.org/doc/html/draft-gakiwate-
               dnsop-optimistic-dns-01>.
 
-   [QUIC-VN]  Schinazi, D. and E. Rescorla, "Compatible Version
-              Negotiation for QUIC", RFC 9368, DOI 10.17487/RFC9368, May
-              2023, <https://www.rfc-editor.org/rfc/rfc9368>.
+   [QUIC-TLS] Thomson, M., Ed. and S. Turner, Ed., "Using TLS to Secure
+              QUIC", RFC 9001, DOI 10.17487/RFC9001, May 2021,
+              <https://www.rfc-editor.org/rfc/rfc9001>.
 
    [TLS]      Rescorla, E., "The Transport Layer Security (TLS) Protocol
               Version 1.3", RFC 8446, DOI 10.17487/RFC8446, August 2018,
               <https://www.rfc-editor.org/rfc/rfc8446>.
 
-Appendix A.  Precedent: HTTPS by Default
-
-   The web made a change like this one when it moved from HTTP to HTTPS.
-   At first, origins opted in to HTTPS, with redirects and with HTTP
-   Strict Transport Security [HSTS].  Later, browsers tried HTTPS first,
-   and an origin opted out by not offering it.
-
-   +======+=================================+==========================+
-   | Year | Step                            | HTTPS share of           |
-   |      |                                 | page loads               |
-   +======+=================================+==========================+
-   | 2015 | Let's Encrypt starts issuing    | 39.5% (Firefox,          |
-   |      | free certificates [LE-2016]     | December 2015)           |
-   |      |                                 | [LE-2016]                |
-   +------+---------------------------------+--------------------------+
-   | 2018 | Chrome 68 marks all HTTP sites  |                          |
-   |      | as "not secure" [CHROME-68]     |                          |
-   +------+---------------------------------+--------------------------+
-   | 2020 |                                 | 95% to 99%               |
-   |      |                                 | (Chrome)                 |
-   |      |                                 | [CHROME-154]             |
-   +------+---------------------------------+--------------------------+
-   | 2021 | Chrome 90 uses HTTPS by default |                          |
-   |      | for addresses typed into the    |                          |
-   |      | address bar [CHROME-90]         |                          |
-   +------+---------------------------------+--------------------------+
-   | 2023 | Chrome 115 upgrades main-frame  |                          |
-   |      | navigations to HTTPS, with      |                          |
-   |      | fallback to HTTP [CHROME-115]   |                          |
-   +------+---------------------------------+--------------------------+
-   | 2025 | Firefox 136 upgrades page loads |                          |
-   |      | to HTTPS by default, with       |                          |
-   |      | fallback to HTTP [FIREFOX-136]  |                          |
-   +------+---------------------------------+--------------------------+
-   | 2026 | Chrome 154 asks before loading  | 89% (Firefox             |
-   |      | HTTP sites [CHROME-154]         | desktop)                 |
-   |      |                                 | [FF-IETF126]             |
-   +------+---------------------------------+--------------------------+
-
-                  Table 1: Steps towards HTTPS by default
-
-   Browsers waited for a high HTTPS share before they tried HTTPS first.
-   In Firefox Release, HTTP/3 carried between 30% and 34% of HTTP
-   responses in versions 157 to 160 [FF-H3-SHARE], close to the HTTPS
-   share of 2015.  Unlike the upgrades to HTTPS, Optimistic QUIC does
-   not change the origin or the security of a connection, only its
-   transport, and it races TCP instead of replacing it.  A failed
-   attempt therefore does not delay the connection, which allows clients
-   to deploy it at a lower HTTP/3 share.
-
-Open Questions
-
-   *  Should a client that succeeded with an optimistic attempt remember
-      that the origin supports HTTP/3, as if it had received an Alt-Svc
-      header field?  This would save attempts over TCP, but would treat
-      the absence of a signal as a signal.
-
-   *  Should clients remember failed attempts, and for how long?
-
-   *  Alt-Svc has no dedicated way to say that an origin does not want
-      HTTP/3.  Is an Alt-Svc header field that lists only other
-      protocols enough, or does this need a new parameter?
-
-   *  Should a client abandon an optimistic attempt when an HTTPS record
-      without "h3" arrives after the attempt started?
-
-   *  Should the exemption from the Connection Attempt Delay be
-      specified here, or in [HEV3]?
-
-   *  Is one optimistic attempt per connection establishment right, or
-      should a client try one address per address family?
-
-   *  Does Optimistic QUIC apply beyond HTTP, to other application
-      protocols over QUIC?
-
 Acknowledgments
 
-   Ben Schwartz raised the concern about gradual deployment of HTTP/3 at
-   IETF 127.  Martin Thomson reviewed the single handshake flight in
-   neqo, and Kershaw Chang reviewed the optimistic attempt in happy-
-   eyeballs.
+   Ben Schwartz raised the concern about gradual deployment.  Martin
+   Thomson and Kershaw Chang reviewed the implementation.
 
 Author's Address
 

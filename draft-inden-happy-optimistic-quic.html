@@ -6,27 +6,17 @@
 <meta content="initial-scale=1.0" name="viewport">
 <title>Optimistic QUIC: Attempting HTTP/3 Without a Signal</title>
 <meta content="Max Inden" name="author">
-<meta content='
-       An HTTP client that knows nothing about the protocols an origin supports
-uses TCP for its first connection to that origin. HTTP/3 is used only
-once the origin advertises it, with an Alt-Svc header field on an
-earlier response or with an HTTPS DNS record. 
-       This document specifies Optimistic QUIC. When a client has no signal
-about HTTP/3 support for an "https" origin, it makes one HTTP/3
-connection attempt in parallel with its usual TCP attempts. The attempt
-sends a single handshake flight and is never retransmitted. A client
-that gets no answer before its first probe timeout abandons the attempt
-without sending anything further. This bounds the cost of the attempt
-against servers that do not support QUIC. An origin opts out by
-advertising its protocols without HTTP/3, or by not answering QUIC on
-its port. 
-    ' name="description">
+<meta content="
+       A client that has no signal that an origin supports HTTP/3 uses TCP to
+connect to it. This document describes how a client can also attempt
+HTTP/3 in that case, in parallel with TCP. The attempt sends one
+handshake flight and stops if the server does not answer, which limits
+the cost when the server does not support QUIC. 
+    " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="quic" name="keyword">
 <meta content="http/3" name="keyword">
 <meta content="happy eyeballs" name="keyword">
-<meta content="alt-svc" name="keyword">
-<meta content="svcb" name="keyword">
 <meta content="draft-inden-happy-optimistic-quic-latest" name="ietf.draft">
 <!-- Generator version information:
   xml2rfc 3.35.0
@@ -1092,19 +1082,11 @@ svg {
 <h1 id="title">Optimistic QUIC: Attempting HTTP/3 Without a Signal</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">An HTTP client that knows nothing about the protocols an origin supports
-uses TCP for its first connection to that origin. HTTP/3 is used only
-once the origin advertises it, with an Alt-Svc header field on an
-earlier response or with an HTTPS DNS record.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
-<p id="section-abstract-2">This document specifies Optimistic QUIC. When a client has no signal
-about HTTP/3 support for an "https" origin, it makes one HTTP/3
-connection attempt in parallel with its usual TCP attempts. The attempt
-sends a single handshake flight and is never retransmitted. A client
-that gets no answer before its first probe timeout abandons the attempt
-without sending anything further. This bounds the cost of the attempt
-against servers that do not support QUIC. An origin opts out by
-advertising its protocols without HTTP/3, or by not answering QUIC on
-its port.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">A client that has no signal that an origin supports HTTP/3 uses TCP to
+connect to it. This document describes how a client can also attempt
+HTTP/3 in that case, in parallel with TCP. The attempt sends one
+handshake flight and stops if the server does not answer, which limits
+the cost when the server does not support QUIC.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
@@ -1172,103 +1154,58 @@ its port.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
 <nav class="toc"><ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
             <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
-                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-relationship-to-happy-eyeba" class="internal xref">Relationship to Happy Eyeballs</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.2">
-                <p id="section-toc.1-1.1.2.2.1" class="keepWithNext"><a href="#section-1.2" class="auto internal xref">1.2</a>.  <a href="#name-scope" class="internal xref">Scope</a></p>
-</li>
-            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
-            <p id="section-toc.1-1.2.1"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
-            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-starting-an-optimistic-atte" class="internal xref">Starting an Optimistic Attempt</a></p>
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-client-behavior" class="internal xref">Client Behavior</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
+                <p id="section-toc.1-1.3.2.1.1" class="keepWithNext"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-conditions" class="internal xref">Conditions</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.2">
+                <p id="section-toc.1-1.3.2.2.1"><a href="#section-3.2" class="auto internal xref">3.2</a>.  <a href="#name-starting-the-attempt" class="internal xref">Starting the Attempt</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.3">
+                <p id="section-toc.1-1.3.2.3.1"><a href="#section-3.3" class="auto internal xref">3.3</a>.  <a href="#name-single-handshake-flight" class="internal xref">Single Handshake Flight</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.4">
+                <p id="section-toc.1-1.3.2.4.1"><a href="#section-3.4" class="auto internal xref">3.4</a>.  <a href="#name-outcome" class="internal xref">Outcome</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
-            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-making-an-optimistic-attemp" class="internal xref">Making an Optimistic Attempt</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1">
-                <p id="section-toc.1-1.4.2.1.1"><a href="#section-4.1" class="auto internal xref">4.1</a>.  <a href="#name-endpoint" class="internal xref">Endpoint</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2">
-                <p id="section-toc.1-1.4.2.2.1"><a href="#section-4.2" class="auto internal xref">4.2</a>.  <a href="#name-timing" class="internal xref">Timing</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.3">
-                <p id="section-toc.1-1.4.2.3.1"><a href="#section-4.3" class="auto internal xref">4.3</a>.  <a href="#name-single-handshake-flight" class="internal xref">Single Handshake Flight</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.4">
-                <p id="section-toc.1-1.4.2.4.1"><a href="#section-4.4" class="auto internal xref">4.4</a>.  <a href="#name-leaving-single-flight-mode" class="internal xref">Leaving Single-Flight Mode</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.5">
-                <p id="section-toc.1-1.4.2.5.1"><a href="#section-4.5" class="auto internal xref">4.5</a>.  <a href="#name-outcome" class="internal xref">Outcome</a></p>
-</li>
-            </ul>
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-operational-considerations" class="internal xref">Operational Considerations</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
-            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-interaction-with-happy-eyeb" class="internal xref">Interaction with Happy Eyeballs</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
-                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-new-dns-answers" class="internal xref">New DNS Answers</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
-                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-encrypted-client-hello" class="internal xref">Encrypted Client Hello</a></p>
-</li>
-            </ul>
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
-            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-operational-considerations" class="internal xref">Operational Considerations</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
-                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-opting-out" class="internal xref">Opting Out</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
-                <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-gradual-deployment-of-http-" class="internal xref">Gradual Deployment of HTTP/3</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.3">
-                <p id="section-toc.1-1.6.2.3.1"><a href="#section-6.3" class="auto internal xref">6.3</a>.  <a href="#name-cost" class="internal xref">Cost</a></p>
-</li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.4">
-                <p id="section-toc.1-1.6.2.4.1"><a href="#section-6.4" class="auto internal xref">6.4</a>.  <a href="#name-networks" class="internal xref">Networks</a></p>
-</li>
-            </ul>
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
-            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
-            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-privacy-considerations" class="internal xref">Privacy Considerations</a></p>
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-implementation-status" class="internal xref">Implementation Status</a></p>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
-            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-implementation-status" class="internal xref">Implementation Status</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
-            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
-            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-references" class="internal xref">References</a></p>
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-references" class="internal xref">References</a></p>
 <ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
-                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.1">
+                <p id="section-toc.1-1.9.2.1.1"><a href="#section-9.1" class="auto internal xref">9.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.2">
-                <p id="section-toc.1-1.11.2.2.1"><a href="#section-11.2" class="auto internal xref">11.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9.2.2">
+                <p id="section-toc.1-1.9.2.2.1"><a href="#section-9.2" class="auto internal xref">9.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
 </li>
             </ul>
 </li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
-            <p id="section-toc.1-1.12.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-precedent-https-by-default" class="internal xref">Precedent: HTTPS by Default</a></p>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#appendix-A" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
 </li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
-            <p id="section-toc.1-1.13.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-open-questions" class="internal xref">Open Questions</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
-            <p id="section-toc.1-1.14.1"><a href="#appendix-C" class="auto internal xref"></a><a href="#name-acknowledgments" class="internal xref">Acknowledgments</a></p>
-</li>
-          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.15">
-            <p id="section-toc.1-1.15.1"><a href="#appendix-D" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#appendix-B" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
 </li>
         </ul>
 </nav>
@@ -1279,88 +1216,32 @@ its port.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
       <h2 id="name-introduction">
 <a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
       </h2>
-<p id="section-1-1">HTTP/3 <span>[<a href="#HTTP3" class="cite xref">HTTP3</a>]</span> runs over QUIC <span>[<a href="#QUIC" class="cite xref">QUIC</a>]</span>. Because QUIC runs over UDP and
-earlier versions of HTTP run over TCP, a client has to decide which
-transport to use before it sends its first packet. Today, a client
-learns that an origin supports HTTP/3 in one of two ways:<a href="#section-1-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-1-2.1">
-          <p id="section-1-2.1.1">An Alt-Svc header field <span>[<a href="#ALTSVC" class="cite xref">ALTSVC</a>]</span> on an earlier HTTP response. This
-only helps connections that follow a connection over TCP.<a href="#section-1-2.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-1-2.2">
-          <p id="section-1-2.2.1">An HTTPS DNS record <span>[<a href="#SVCB" class="cite xref">SVCB</a>]</span> that lists "h3" in its "alpn" parameter.
-This helps from the first connection, but only for origins that
-publish such a record, and only for clients that can resolve it.<a href="#section-1-2.2.1" class="pilcrow">¶</a></p>
-</li>
-      </ul>
-<p id="section-1-3">Without either signal, the client uses TCP. This document calls the
-absence of both "no signal".<a href="#section-1-3" class="pilcrow">¶</a></p>
-<p id="section-1-4">No signal is the common case. In Firefox 160 Release, 56% of
-connections had no HTTP/3 signal at all, and only 10% learned about
-HTTP/3 from an HTTPS record before connecting <span>[<a href="#FF-IETF127" class="cite xref">FF-IETF127</a>]</span>. Some
-clients cannot resolve HTTPS records at all. On Windows 10, the system
-DNS API does not return HTTPS records to applications
-<span>[<a href="#FF-WIN10-HTTPS" class="cite xref">FF-WIN10-HTTPS</a>]</span>. Windows 10 accounts for roughly 30% of Firefox
-desktop clients <span>[<a href="#FF-WIN10-STUB" class="cite xref">FF-WIN10-STUB</a>]</span>. Unless these clients use DNS over
-HTTPS, they only use HTTP/3 after a first connection over TCP has
-delivered an Alt-Svc header field. On Firefox Nightly, about 13% of
-navigations used HTTP/3 on Windows 10, compared to about 23% on
-Windows 11 <span>[<a href="#FF-WIN10-STUB" class="cite xref">FF-WIN10-STUB</a>]</span>.<a href="#section-1-4" class="pilcrow">¶</a></p>
-<p id="section-1-5">The first connection matters for latency. QUIC combines the transport
-and cryptographic handshakes, so it needs one round trip before the
-client can send a request, while TCP with TLS 1.3 <span>[<a href="#TLS" class="cite xref">TLS</a>]</span> needs two. In
-Firefox 159 Release, the median connection setup time to servers that
-support HTTP/3 was 67 milliseconds over TCP and TLS, and 28 milliseconds
-over QUIC <span>[<a href="#FF-SETUP" class="cite xref">FF-SETUP</a>]</span>. (The TCP side of this comparison is mostly first
-visits, before Alt-Svc is known, and fallbacks from HTTP/3.)<a href="#section-1-5" class="pilcrow">¶</a></p>
-<p id="section-1-6"><span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span> already allows a client to attempt HTTP/3
-directly, by establishing a QUIC connection to the address and port of
-an "https" URI, and it says that a client <span class="bcp14">SHOULD</span> fall back to TCP when
-this fails. It does not say when such an attempt is worth making, how
-long the client waits for an answer, or how an operator can avoid the
-attempts. A client that simply treats every origin as an HTTP/3 origin
-retransmits its Initial packets to servers that will never answer them.<a href="#section-1-6" class="pilcrow">¶</a></p>
-<p id="section-1-7">This document specifies a bounded way to make such an attempt, called
-Optimistic QUIC. When there is no signal, the client makes one extra
-HTTP/3 connection attempt in parallel with its usual TCP attempts. The
-client sends its first handshake flight once and never retransmits it.
-If the server sends nothing back before the first probe timeout, the
-client abandons the attempt. The TCP attempts run exactly as they would
-without the optimistic attempt, so a failed optimistic attempt does not
-delay the connection.<a href="#section-1-7" class="pilcrow">¶</a></p>
-<p id="section-1-8">This only requires a change to clients. <span>[<a href="#ADOPTION" class="cite xref">ADOPTION</a>]</span> observes that a
-transition is easiest when a change made by one party benefits that
-party. A server operator that has already deployed HTTP/3 benefits from
-Optimistic QUIC without publishing anything. The web made a similar
-change when browsers started to try HTTPS before HTTP, which
-<a href="#https-precedent" class="auto internal xref">Appendix A</a> describes.<a href="#section-1-8" class="pilcrow">¶</a></p>
-<div id="relationship-to-happy-eyeballs">
-<section id="section-1.1">
-        <h3 id="name-relationship-to-happy-eyeba">
-<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-relationship-to-happy-eyeba" class="section-name selfRef">Relationship to Happy Eyeballs</a>
-        </h3>
-<p id="section-1.1-1">Happy Eyeballs Version 3 <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span> defines how a client races connection
-attempts across address families, transport protocols and the
-endpoints described by SVCB and HTTPS records. When there is no signal,
-all endpoints a client resolves for an "https" origin support only
-TCP-based versions of HTTP, as far as the client knows. This document
-adds one connection attempt to that race. It does not change the order
-or timing of any other attempt.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="scope">
-<section id="section-1.2">
-        <h3 id="name-scope">
-<a href="#section-1.2" class="section-number selfRef">1.2. </a><a href="#name-scope" class="section-name selfRef">Scope</a>
-        </h3>
-<p id="section-1.2-1">This document applies to HTTP clients that support HTTP/3 and connect
-directly to the server of an "https" origin. Connections through an
-HTTP proxy, including proxies that support UDP proxying
-<span>[<a href="#CONNECT-UDP" class="cite xref">CONNECT-UDP</a>]</span>, are out of scope. HTTP/3 cannot serve "http" URIs
-directly (<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1.2" class="relref">Section 3.1.2</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>), so they are out of scope too.<a href="#section-1.2-1" class="pilcrow">¶</a></p>
-</section>
-</div>
+<p id="section-1-1">A client that connects to an "https" origin has to choose between
+HTTP/3 <span>[<a href="#HTTP3" class="cite xref">HTTP3</a>]</span> over QUIC and earlier versions of HTTP over TCP. It
+learns that an origin supports HTTP/3 from an Alt-Svc header field
+<span>[<a href="#ALTSVC" class="cite xref">ALTSVC</a>]</span> or from an HTTPS record <span>[<a href="#SVCB" class="cite xref">SVCB</a>]</span>. Without either, the client
+uses TCP.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">Most connections have no such signal. In one measurement, 56% of
+connections that Firefox made had none, and only 10% learned about
+HTTP/3 from an HTTPS record before connecting <span>[<a href="#FF-IETF127" class="cite xref">FF-IETF127</a>]</span>. An
+Alt-Svc header field only helps after a first connection over TCP. A
+QUIC handshake takes one round trip, while TCP with TLS <span>[<a href="#TLS" class="cite xref">TLS</a>]</span> takes
+two, so the first connection is slower than it needs to be.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3"><span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span> allows a client to try QUIC without a signal.
+However, a client that tries QUIC with every server retransmits its
+handshake to servers that never answer.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<p id="section-1-4">This document defines optimistic attempts, which limit that cost. A
+client attempts HTTP/3 alongside its TCP attempts. It sends one handshake flight and does not retransmit it.
+If the server does not answer before the first probe timeout, the
+client abandons the attempt. The TCP attempts are not affected, so a
+failed attempt does not delay the connection.<a href="#section-1-4" class="pilcrow">¶</a></p>
+<p id="section-1-5">An origin that does not want HTTP/3 opts out by advertising its
+protocols without HTTP/3, or by not answering QUIC.<a href="#section-1-5" class="pilcrow">¶</a></p>
+<p id="section-1-6">Browsers made a similar change for HTTPS. At first, a site opted in to
+HTTPS with HTTP Strict Transport Security <span>[<a href="#HSTS" class="cite xref">HSTS</a>]</span>. Later, browsers
+tried HTTPS first and fell back to HTTP <span>[<a href="#CHROME-90" class="cite xref">CHROME-90</a>]</span> <span>[<a href="#FIREFOX-136" class="cite xref">FIREFOX-136</a>]</span>.<a href="#section-1-6" class="pilcrow">¶</a></p>
+<p id="section-1-7">This document does not change how a client uses a signal. Connections
+through a proxy are out of scope.<a href="#section-1-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="conventions-and-definitions">
@@ -1372,448 +1253,200 @@ directly (<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1.2" class
 "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as
 described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they
 appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
-<p id="section-2-2">This document uses the terms "endpoint", "Connection Attempt Delay" and
-"Resolution Delay" as defined in <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>, and the terms "ServiceMode"
-and "SVCB ALPN set" as defined in <span>[<a href="#SVCB" class="cite xref">SVCB</a>]</span>.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<p id="section-2-2">This document uses terms from <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>.<a href="#section-2-2" class="pilcrow">¶</a></p>
 <span class="break"></span><dl class="dlParallel" id="section-2-3">
         <dt id="section-2-3.1">Signal:</dt>
         <dd style="margin-left: 1.5em" id="section-2-3.2">
-          <p id="section-2-3.2.1">Information that tells the client which application protocols an
-origin supports. In this document, a signal is either a valid Alt-Svc
-entry for the origin (<span><a href="https://rfc-editor.org/rfc/rfc7838#section-2.2" class="relref">Section 2.2</a> of [<a href="#ALTSVC" class="cite xref">ALTSVC</a>]</span>), or a ServiceMode
-HTTPS record for the origin (<span>[<a href="#SVCB" class="cite xref">SVCB</a>]</span>). A signal can list HTTP/3, or
-it can list only other protocols.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
+          <p id="section-2-3.2.1">A valid Alt-Svc entry for the origin, or a ServiceMode HTTPS record
+for the origin. A signal might or might not list HTTP/3.<a href="#section-2-3.2.1" class="pilcrow">¶</a></p>
 </dd>
         <dd class="break"></dd>
 <dt id="section-2-3.3">Optimistic attempt:</dt>
         <dd style="margin-left: 1.5em" id="section-2-3.4">
-          <p id="section-2-3.4.1">An HTTP/3 connection attempt that a client makes without a signal, as
-specified in this document.<a href="#section-2-3.4.1" class="pilcrow">¶</a></p>
-</dd>
-        <dd class="break"></dd>
-<dt id="section-2-3.5">Single-flight mode:</dt>
-        <dd style="margin-left: 1.5em" id="section-2-3.6">
-          <p id="section-2-3.6.1">The state of an optimistic attempt from the time it sends its first
-packet until it receives a response from the server.<a href="#section-2-3.6.1" class="pilcrow">¶</a></p>
+          <p id="section-2-3.4.1">An HTTP/3 connection attempt that a client makes without a signal.<a href="#section-2-3.4.1" class="pilcrow">¶</a></p>
 </dd>
       <dd class="break"></dd>
 </dl>
 </section>
 </div>
-<div id="when">
+<div id="client-behavior">
 <section id="section-3">
-      <h2 id="name-starting-an-optimistic-atte">
-<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-starting-an-optimistic-atte" class="section-name selfRef">Starting an Optimistic Attempt</a>
+      <h2 id="name-client-behavior">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-client-behavior" class="section-name selfRef">Client Behavior</a>
       </h2>
-<p id="section-3-1">A client <span class="bcp14">MAY</span> make an optimistic attempt for a connection to an origin
-when all of the following are true:<a href="#section-3-1" class="pilcrow">¶</a></p>
-<ol start="1" type="1" class="normal type-1" id="section-3-2">
-<li id="section-3-2.1">
-          <p id="section-3-2.1.1">The origin's scheme is "https".<a href="#section-3-2.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="section-3-2.2">
-          <p id="section-3-2.2.1">The client supports HTTP/3, and HTTP/3 is not disabled for the
-connection.<a href="#section-3-2.2.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="section-3-2.3">
-          <p id="section-3-2.3.1">The client connects directly to the origin's server, not through a
-proxy.<a href="#section-3-2.3.1" class="pilcrow">¶</a></p>
-</li>
-        <li id="section-3-2.4">
-          <p id="section-3-2.4.1">The client has no signal for the origin. In particular:<a href="#section-3-2.4.1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-3-2.4.2.1">
-              <p id="section-3-2.4.2.1.1">The client has no valid Alt-Svc entry for the origin, whether or
-not that entry lists HTTP/3.<a href="#section-3-2.4.2.1.1" class="pilcrow">¶</a></p>
-</li>
-            <li class="normal" id="section-3-2.4.2.2">
-              <p id="section-3-2.4.2.2.1">The client has not received a ServiceMode HTTPS record for the
-origin. A pending HTTPS query, a negative answer, a failed query
-or a query that the client cannot make is not a signal. A stale
-HTTPS record that the client uses while it waits for a fresh one,
-as described in <span>[<a href="#OPTIMISTIC-DNS" class="cite xref">OPTIMISTIC-DNS</a>]</span>, is a signal.<a href="#section-3-2.4.2.2.1" class="pilcrow">¶</a></p>
-</li>
-          </ul>
-</li>
-      </ol>
-<p id="section-3-3">A client <span class="bcp14">MUST NOT</span> make an optimistic attempt when it has a signal for
-the origin. When the signal lists HTTP/3, the client attempts HTTP/3 as
-the signal describes, following <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>. When the signal does not list
-HTTP/3, the origin has opted out, and the client uses only the
-protocols that the signal lists.<a href="#section-3-3" class="pilcrow">¶</a></p>
-<p id="section-3-4">A client <span class="bcp14">MUST NOT</span> make more than one optimistic attempt per connection
-establishment, that is, per run of the Happy Eyeballs algorithm
-<span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>.<a href="#section-3-4" class="pilcrow">¶</a></p>
-<p id="section-3-5">The requirements of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6.3" class="relref">Section 6.3</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span> that make a client pend the TLS handshake
-until SVCB responses arrive, for example to use Encrypted Client Hello
-<span>[<a href="#ECH" class="cite xref">ECH</a>]</span>, apply to the optimistic attempt as to any other QUIC
-connection attempt. A client that has to pend the handshake starts the
-optimistic attempt only once it knows that there is no ServiceMode
-HTTPS record for the origin, or once it has given up waiting for one.<a href="#section-3-5" class="pilcrow">¶</a></p>
+<div id="conditions">
+<section id="section-3.1">
+        <h3 id="name-conditions">
+<a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-conditions" class="section-name selfRef">Conditions</a>
+        </h3>
+<p id="section-3.1-1">A client <span class="bcp14">MAY</span> make an optimistic attempt to an "https" origin for which
+it has no signal.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<p id="section-3.1-2">A pending, failed, or negative HTTPS query is not a signal. A stale
+HTTPS record that a client uses while it waits for a fresh one
+<span>[<a href="#OPTIMISTIC-DNS" class="cite xref">OPTIMISTIC-DNS</a>]</span> is a signal.<a href="#section-3.1-2" class="pilcrow">¶</a></p>
+<p id="section-3.1-3">A client <span class="bcp14">MUST NOT</span> make an optimistic attempt if it has a signal. A
+signal that does not list HTTP/3 means that the origin has opted out.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+<p id="section-3.1-4">A client <span class="bcp14">MUST NOT</span> make more than one optimistic attempt for each
+connection that it establishes. This limits the cost to one flight when
+the server does not speak QUIC.<a href="#section-3.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="attempt">
-<section id="section-4">
-      <h2 id="name-making-an-optimistic-attemp">
-<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-making-an-optimistic-attemp" class="section-name selfRef">Making an Optimistic Attempt</a>
-      </h2>
-<div id="endpoint">
-<section id="section-4.1">
-        <h3 id="name-endpoint">
-<a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-endpoint" class="section-name selfRef">Endpoint</a>
+<div id="starting-the-attempt">
+<section id="section-3.2">
+        <h3 id="name-starting-the-attempt">
+<a href="#section-3.2" class="section-number selfRef">3.2. </a><a href="#name-starting-the-attempt" class="section-name selfRef">Starting the Attempt</a>
         </h3>
-<p id="section-4.1-1">The client makes the optimistic attempt to the first IP address of the
-preferred address family in the list that <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-5" class="relref">Section 5</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>
-produces. If there is no address of the preferred address family, the
-client uses the first address of the other family. The UDP port is the
-port of the origin, explicit or the default port for "https"
-(<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>). The client uses the "h3" ALPN token in the
-TLS handshake.<a href="#section-4.1-1" class="pilcrow">¶</a></p>
-<p id="section-4.1-2">The client makes only one optimistic attempt, to one address. If the
-attempt fails because of a broken address family, the TCP attempts
-still cover the other addresses.<a href="#section-4.1-2" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="timing">
-<section id="section-4.2">
-        <h3 id="name-timing">
-<a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-timing" class="section-name selfRef">Timing</a>
-        </h3>
-<p id="section-4.2-1">The client starts the optimistic attempt when it starts the first
-connection attempt of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>. It <span class="bcp14">MAY</span> send the first
-packet of the optimistic attempt shortly before or after the first
-packet of that attempt, for example to avoid sending both in a burst,
-as <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span> suggests.<a href="#section-4.2-1" class="pilcrow">¶</a></p>
-<p id="section-4.2-2">The optimistic attempt does not take part in the timing of other
-attempts:<a href="#section-4.2-2" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-4.2-3.1">
-            <p id="section-4.2-3.1.1">The client does not count the optimistic attempt as an attempt in
-progress when it computes the Connection Attempt Delay, or when it
-applies the lower bounds on that delay. Every other attempt starts at
-the time it would start without the optimistic attempt.<a href="#section-4.2-3.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.2-3.2">
-            <p id="section-4.2-3.2.1">The optimistic attempt does not wait for any other attempt.<a href="#section-4.2-3.2.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-4.2-4">The lower bound on the Connection Attempt Delay exists to avoid
-congestion collapse under high packet loss (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>). The
-optimistic attempt does not add to that risk, because it sends only one
-flight, which it never retransmits.<a href="#section-4.2-4" class="pilcrow">¶</a></p>
+<p id="section-3.2-1">The client makes the optimistic attempt to the first address of the
+preferred address family, sorted as in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-5" class="relref">Section 5</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>. It uses
+the port of the origin and the "h3" ALPN token, as in
+<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>.<a href="#section-3.2-1" class="pilcrow">¶</a></p>
+<p id="section-3.2-2">The client starts the optimistic attempt at the same time as the first
+TCP attempt. The optimistic attempt does not count as an attempt when
+the client applies the Connection Attempt Delay or its lower bound
+(<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>). Every other attempt starts when it would start
+without the optimistic attempt.<a href="#section-3.2-2" class="pilcrow">¶</a></p>
+<p id="section-3.2-3">That lower bound protects against congestion collapse. An optimistic
+attempt does not add to this risk, because it never retransmits.<a href="#section-3.2-3" class="pilcrow">¶</a></p>
+<p id="section-3.2-4">If the client has to wait for an HTTPS record before it sends a TLS
+ClientHello (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6.3" class="relref">Section 6.3</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>), it also waits before it starts
+the optimistic attempt.<a href="#section-3.2-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="single-handshake-flight">
-<section id="section-4.3">
+<section id="section-3.3">
         <h3 id="name-single-handshake-flight">
-<a href="#section-4.3" class="section-number selfRef">4.3. </a><a href="#name-single-handshake-flight" class="section-name selfRef">Single Handshake Flight</a>
+<a href="#section-3.3" class="section-number selfRef">3.3. </a><a href="#name-single-handshake-flight" class="section-name selfRef">Single Handshake Flight</a>
         </h3>
-<p id="section-4.3-1">The optimistic attempt starts in single-flight mode. It sends the
-client's first handshake flight as it would for any new QUIC connection:
-Initial packets that carry the TLS ClientHello, in UDP datagrams that
-are padded to at least 1200 bytes (<span><a href="https://rfc-editor.org/rfc/rfc9000#section-14.1" class="relref">Section 14.1</a> of [<a href="#QUIC" class="cite xref">QUIC</a>]</span>).<a href="#section-4.3-1" class="pilcrow">¶</a></p>
-<p id="section-4.3-2">While in single-flight mode, the client:<a href="#section-4.3-2" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-4.3-3.1">
-            <p id="section-4.3-3.1.1"><span class="bcp14">MUST NOT</span> retransmit any packet of its first flight;<a href="#section-4.3-3.1.1" class="pilcrow">¶</a></p>
-</li>
-          <li class="normal" id="section-4.3-3.2">
-            <p id="section-4.3-3.2.1"><span class="bcp14">MUST NOT</span> send probe packets when the probe timeout (PTO)
-(<span><a href="https://rfc-editor.org/rfc/rfc9002#section-6.2" class="relref">Section 6.2</a> of [<a href="#QUIC-RECOVERY" class="cite xref">QUIC-RECOVERY</a>]</span>) expires.<a href="#section-4.3-3.2.1" class="pilcrow">¶</a></p>
-</li>
-        </ul>
-<p id="section-4.3-4">The client computes the PTO as it would for any new QUIC connection.
-Without an earlier RTT sample, the first PTO expires after about one
-second (<span><a href="https://rfc-editor.org/rfc/rfc9002#section-6.2.2" class="relref">Section 6.2.2</a> of [<a href="#QUIC-RECOVERY" class="cite xref">QUIC-RECOVERY</a>]</span>).<a href="#section-4.3-4" class="pilcrow">¶</a></p>
-<p id="section-4.3-5">When the first PTO expires while the attempt is still in single-flight
-mode, the client abandons the attempt. It discards the connection state
-without sending a CONNECTION_CLOSE frame or any other packet. The
-server has not answered, so there is likely nobody to inform.<a href="#section-4.3-5" class="pilcrow">¶</a></p>
-<p id="section-4.3-6">The client <span class="bcp14">MAY</span> abandon the attempt earlier when it receives an
-indication that no server is listening, such as an ICMP Port
-Unreachable message. Such an indication is treated as an explicit error
-in the sense of <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>, but it does not affect the timing
-of other attempts.<a href="#section-4.3-6" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="leaving-single-flight-mode">
-<section id="section-4.4">
-        <h3 id="name-leaving-single-flight-mode">
-<a href="#section-4.4" class="section-number selfRef">4.4. </a><a href="#name-leaving-single-flight-mode" class="section-name selfRef">Leaving Single-Flight Mode</a>
-        </h3>
-<p id="section-4.4-1">When the client receives a datagram from the server's address and port
-that contains a QUIC packet for the connection, the attempt leaves
-single-flight mode. This includes a Version Negotiation packet
-(<span><a href="https://rfc-editor.org/rfc/rfc9000#section-6" class="relref">Section 6</a> of [<a href="#QUIC" class="cite xref">QUIC</a>]</span>), a Retry packet (<span><a href="https://rfc-editor.org/rfc/rfc9000#section-17.2.5" class="relref">Section 17.2.5</a> of [<a href="#QUIC" class="cite xref">QUIC</a>]</span>) and
-packets that the client cannot decrypt yet. Any such packet shows that
-something on the server's address and port answers QUIC.<a href="#section-4.4-1" class="pilcrow">¶</a></p>
-<p id="section-4.4-2">Once the attempt has left single-flight mode, it continues as an
-ordinary QUIC connection attempt. Loss detection and recovery follow
-<span>[<a href="#QUIC-RECOVERY" class="cite xref">QUIC-RECOVERY</a>]</span>, including probes on PTO expiry.<a href="#section-4.4-2" class="pilcrow">¶</a></p>
-<p id="section-4.4-3">When a Version Negotiation packet makes the client start a new
-connection with another QUIC version (<span><a href="https://rfc-editor.org/rfc/rfc9000#section-6.2" class="relref">Section 6.2</a> of [<a href="#QUIC" class="cite xref">QUIC</a>]</span>), or when
-the client uses compatible version negotiation <span>[<a href="#QUIC-VN" class="cite xref">QUIC-VN</a>]</span>, the new
-connection is an ordinary QUIC connection attempt and does not start in
-single-flight mode.<a href="#section-4.4-3" class="pilcrow">¶</a></p>
+<p id="section-3.3-1">The client sends its first flight of Initial packets as for any QUIC
+connection. Until the server answers, the client <span class="bcp14">MUST NOT</span> retransmit
+these packets, and it <span class="bcp14">MUST NOT</span> send probe packets when the probe
+timeout (PTO) expires (<span><a href="https://rfc-editor.org/rfc/rfc9002#section-6.2" class="relref">Section 6.2</a> of [<a href="#QUIC-RECOVERY" class="cite xref">QUIC-RECOVERY</a>]</span>).<a href="#section-3.3-1" class="pilcrow">¶</a></p>
+<p id="section-3.3-2">If the first PTO expires before the server answers, the client
+abandons the attempt. It does not send a CONNECTION_CLOSE frame,
+because the server has not answered.<a href="#section-3.3-2" class="pilcrow">¶</a></p>
+<p id="section-3.3-3">Any packet from the server for the connection counts as an answer,
+including Version Negotiation and Retry packets (<span>[<a href="#QUIC" class="cite xref">QUIC</a>]</span>). The packet
+shows that the server speaks QUIC. From then on, the attempt continues
+as an ordinary QUIC connection attempt, with the usual loss recovery.
+If the client starts a new connection after Version Negotiation, that
+connection is an ordinary QUIC connection attempt too.<a href="#section-3.3-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="outcome">
-<section id="section-4.5">
+<section id="section-3.4">
         <h3 id="name-outcome">
-<a href="#section-4.5" class="section-number selfRef">4.5. </a><a href="#name-outcome" class="section-name selfRef">Outcome</a>
+<a href="#section-3.4" class="section-number selfRef">3.4. </a><a href="#name-outcome" class="section-name selfRef">Outcome</a>
         </h3>
-<p id="section-4.5-1">The client determines whether the optimistic attempt succeeded as for
-any QUIC connection attempt (<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6.1" class="relref">Section 6.1</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>).<a href="#section-4.5-1" class="pilcrow">¶</a></p>
-<p id="section-4.5-2">When the optimistic attempt succeeds first, the client uses it and
-cancels the other attempts as described in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>.<a href="#section-4.5-2" class="pilcrow">¶</a></p>
-<p id="section-4.5-3">When another attempt succeeds first, the client cancels the optimistic
-attempt, or lets it continue in the background, as <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-6" class="relref">Section 6</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span> describes for preferred attempts that are still in progress.<a href="#section-4.5-3" class="pilcrow">¶</a></p>
-<p id="section-4.5-4">When the optimistic attempt fails, the client only learns that the
-server did not answer QUIC at that address and port at that time. A
-failed optimistic attempt <span class="bcp14">MUST NOT</span> prevent HTTP/3 attempts that a signal
-received later calls for, such as an Alt-Svc header field on the
-response that the TCP connection delivers.<a href="#section-4.5-4" class="pilcrow">¶</a></p>
-<p id="section-4.5-5">A client <span class="bcp14">MAY</span> remember that an optimistic attempt to an origin failed,
-and skip optimistic attempts to that origin for a while. This lowers the
-cost for origins without HTTP/3, but delays the discovery of HTTP/3 once
-the origin deploys it. Such state is subject to the same rules as other
-historical data in <span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-5.3" class="relref">Section 5.3</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span>: it is partitioned like
-other privacy-sensitive state, scoped to the network, and eventually
-ignored, so that clients converge to the same behavior.<a href="#section-4.5-5" class="pilcrow">¶</a></p>
-<p id="section-4.5-6">Once an optimistic attempt succeeds, the client handles any Alt-Svc
-header field or HTTPS record it receives as usual.<a href="#section-4.5-6" class="pilcrow">¶</a></p>
+<p id="section-3.4-1">If the optimistic attempt succeeds first, the client uses it, as with
+any attempt in <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>.<a href="#section-3.4-1" class="pilcrow">¶</a></p>
+<p id="section-3.4-2">If the optimistic attempt fails, the client only learns that the
+server did not answer at that time. A client <span class="bcp14">MUST NOT</span> let a failed
+optimistic attempt prevent HTTP/3 attempts that a later signal asks
+for, such as an Alt-Svc header field in a response over TCP. A server
+that did not answer once might answer later.<a href="#section-3.4-2" class="pilcrow">¶</a></p>
+<p id="section-3.4-3">If an HTTPS record that lists HTTP/3 arrives after the optimistic
+attempt started, the client attempts HTTP/3 as the record describes.
+The record can name a different target or port, so the optimistic
+attempt does not replace these attempts.<a href="#section-3.4-3" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
 </div>
-<div id="hev3">
-<section id="section-5">
-      <h2 id="name-interaction-with-happy-eyeb">
-<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-interaction-with-happy-eyeb" class="section-name selfRef">Interaction with Happy Eyeballs</a>
-      </h2>
-<div id="new-dns-answers">
-<section id="section-5.1">
-        <h3 id="name-new-dns-answers">
-<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-new-dns-answers" class="section-name selfRef">New DNS Answers</a>
-        </h3>
-<p id="section-5.1-1">An HTTPS record can arrive after the client has started an optimistic
-attempt. The record is a signal, and the client handles it as
-<span><a href="https://datatracker.ietf.org/doc/html/draft-ietf-happy-happyeyeballs-v3-06#section-7" class="relref">Section 7</a> of [<a href="#HEV3" class="cite xref">HEV3</a>]</span> describes for any new answer.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
-<p id="section-5.1-2">If the record lists HTTP/3, the client attempts HTTP/3 to the endpoints
-the record describes. The optimistic attempt does not count as an
-attempt to any of these endpoints, because the record can name another
-target, another port or an ECH configuration. Both attempts can run in
-parallel.<a href="#section-5.1-2" class="pilcrow">¶</a></p>
-<p id="section-5.1-3">If the record does not list HTTP/3, the client <span class="bcp14">MAY</span> abandon the
-optimistic attempt. If the attempt goes on and succeeds, the client has
-reached a server that is authoritative for the origin
-(<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>), and can use it.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="encrypted-client-hello">
-<section id="section-5.2">
-        <h3 id="name-encrypted-client-hello">
-<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-encrypted-client-hello" class="section-name selfRef">Encrypted Client Hello</a>
-        </h3>
-<p id="section-5.2-1">Without an HTTPS record, the client has no ECH configuration for the
-origin, so the optimistic attempt does not use ECH. The TCP attempts
-are in the same position.<a href="#section-5.2-1" class="pilcrow">¶</a></p>
-</section>
-</div>
-</section>
-</div>
-<div id="operations">
-<section id="section-6">
+<div id="operational-considerations">
+<section id="section-4">
       <h2 id="name-operational-considerations">
-<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-operational-considerations" class="section-name selfRef">Operational Considerations</a>
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-operational-considerations" class="section-name selfRef">Operational Considerations</a>
       </h2>
-<div id="opt-out">
-<section id="section-6.1">
-        <h3 id="name-opting-out">
-<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-opting-out" class="section-name selfRef">Opting Out</a>
-        </h3>
-<p id="section-6.1-1">An operator that does not want clients to attempt HTTP/3 to an origin
-has three options:<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<p id="section-4-1">An operator that does not want clients to attempt HTTP/3 can:<a href="#section-4-1" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-6.1-2.1">
-            <p id="section-6.1-2.1.1">Publish a ServiceMode HTTPS record for the origin whose SVCB ALPN set
-does not include "h3", for example:<a href="#section-6.1-2.1.1" class="pilcrow">¶</a></p>
-<div class="lang-dns sourcecode" id="section-6.1-2.1.2">
+<li class="normal" id="section-4-2.1">
+          <p id="section-4-2.1.1">publish an HTTPS record whose "alpn" parameter does not include "h3",
+such as:<a href="#section-4-2.1.1" class="pilcrow">¶</a></p>
+<div class="lang-dns sourcecode" id="section-4-2.1.2">
 <pre>
 example.com. 3600 IN HTTPS 1 . alpn=h2
-</pre><a href="#section-6.1-2.1.2" class="pilcrow">¶</a>
+</pre><a href="#section-4-2.1.2" class="pilcrow">¶</a>
 </div>
 </li>
-          <li class="normal" id="section-6.1-2.2">
-            <p id="section-6.1-2.2.1">Send an Alt-Svc header field whose alternatives do not include "h3".
-Note that "Alt-Svc: clear" removes the client's Alt-Svc entries
-(<span><a href="https://rfc-editor.org/rfc/rfc7838#section-3" class="relref">Section 3</a> of [<a href="#ALTSVC" class="cite xref">ALTSVC</a>]</span>) and so leaves the client without a signal.<a href="#section-6.1-2.2.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-2.2">
+          <p id="section-4-2.2.1">send an Alt-Svc header field that does not list "h3"; or<a href="#section-4-2.2.1" class="pilcrow">¶</a></p>
 </li>
-          <li class="normal" id="section-6.1-2.3">
-            <p id="section-6.1-2.3.1">Not answer QUIC on the origin's UDP port. A server that does not
-listen on that port costs the client one unanswered flight per
-connection establishment, or less if the server's host sends an ICMP
-Port Unreachable message.<a href="#section-6.1-2.3.1" class="pilcrow">¶</a></p>
+        <li class="normal" id="section-4-2.3">
+          <p id="section-4-2.3.1">not answer QUIC on the port of the origin.<a href="#section-4-2.3.1" class="pilcrow">¶</a></p>
 </li>
-        </ul>
-<p id="section-6.1-3">A QUIC server that listens on the port, but does not want to serve an
-origin over HTTP/3, for example because it serves HTTP/3 for other
-origins on a shared address, can close the connection during the
-handshake. The client then falls back to TCP right away, instead of
-after a PTO.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+      </ul>
+<p id="section-4-3">A server that does not answer costs the client one flight. That is one
+or more UDP datagrams of at least 1200 bytes. With a post-quantum key
+share such as X25519MLKEM768 <span>[<a href="#ECDHE-MLKEM" class="cite xref">ECDHE-MLKEM</a>]</span>, the flight is two
+datagrams, about 2.4 kilobytes.<a href="#section-4-3" class="pilcrow">¶</a></p>
+<p id="section-4-4">Operators often deploy HTTP/3 to a small share of clients first. With
+optimistic attempts, any client can reach a server that answers QUIC.
+An operator keeps control by advertising protocols without HTTP/3 to
+the clients that it does not want on HTTP/3. However, this does not
+reach clients that cannot resolve HTTPS records and have not received
+an Alt-Svc header field.<a href="#section-4-4" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="gradual-deployment-of-http3">
-<section id="section-6.2">
-        <h3 id="name-gradual-deployment-of-http-">
-<a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-gradual-deployment-of-http-" class="section-name selfRef">Gradual Deployment of HTTP/3</a>
-        </h3>
-<p id="section-6.2-1">Operators often roll out HTTP/3 gradually, by advertising it to a part
-of their clients first. Optimistic QUIC removes part of this control: a
-client can reach HTTP/3 on any server that answers QUIC on the origin's
-port, whether or not the operator advertised it. This concern was raised
-at the HAPPY working group meeting at IETF 127
-<span>[<a href="#HAPPY-IETF127-MINUTES" class="cite xref">HAPPY-IETF127-MINUTES</a>]</span>.<a href="#section-6.2-1" class="pilcrow">¶</a></p>
-<p id="section-6.2-2">An operator can keep control by advertising its protocols without
-HTTP/3 to the clients it does not want on HTTP/3, as <a href="#opt-out" class="auto internal xref">Section 6.1</a>
-describes, and with HTTP/3 to the others. This does not reach clients
-that cannot resolve HTTPS records and have not yet received an Alt-Svc
-header field from the origin. For these clients, the operator controls
-HTTP/3 only through whether its servers answer QUIC.<a href="#section-6.2-2" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="cost">
-<section id="section-6.3">
-        <h3 id="name-cost">
-<a href="#section-6.3" class="section-number selfRef">6.3. </a><a href="#name-cost" class="section-name selfRef">Cost</a>
-        </h3>
-<p id="section-6.3-1">Against a server that does not answer, an optimistic attempt costs one
-handshake flight. That is one or more UDP datagrams of at least 1200
-bytes each. A ClientHello with a post-quantum hybrid key share, such as
-X25519MLKEM768 <span>[<a href="#ECDHE-MLKEM" class="cite xref">ECDHE-MLKEM</a>]</span>, does not fit into one datagram, so the
-flight is two datagrams, about 2.4 kilobytes. The client sends this
-once per connection establishment to an origin without a signal, unless
-it remembers failed attempts.<a href="#section-6.3-1" class="pilcrow">¶</a></p>
-<p id="section-6.3-2">Against a server that answers QUIC, the optimistic attempt is an
-ordinary QUIC connection attempt, with an extra TCP connection attempt
-running in parallel, as with any HTTP/3 attempt that races TCP.<a href="#section-6.3-2" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="networks">
-<section id="section-6.4">
-        <h3 id="name-networks">
-<a href="#section-6.4" class="section-number selfRef">6.4. </a><a href="#name-networks" class="section-name selfRef">Networks</a>
-        </h3>
-<p id="section-6.4-1">Networks that block UDP cause the optimistic attempt to fail. The TCP
-attempts proceed as without the optimistic attempt.<a href="#section-6.4-1" class="pilcrow">¶</a></p>
-<p id="section-6.4-2">Some firewalls and intrusion detection systems might treat QUIC traffic
-to servers that never offered QUIC as unusual. The traffic is bounded
-to one flight per connection establishment.<a href="#section-6.4-2" class="pilcrow">¶</a></p>
-</section>
-</div>
-</section>
-</div>
-<div id="security">
-<section id="section-7">
+<div id="security-considerations">
+<section id="section-5">
       <h2 id="name-security-considerations">
-<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
       </h2>
-<p id="section-7-1">An optimistic attempt does not change how a client authenticates the
-server. The client validates the server certificate as for any HTTP/3
-connection, and only a server that holds a certificate for the origin
-is authoritative for it (<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>).<a href="#section-7-1" class="pilcrow">¶</a></p>
-<p id="section-7-2">An optimistic attempt does not weaken the TCP attempts, which run as
-they would without it. An attacker that blocks or drops the optimistic
-attempt leaves the client where it would be without this document.<a href="#section-7-2" class="pilcrow">¶</a></p>
-<p id="section-7-3">An attacker that can inject packets can take the attempt out of
-single-flight mode, for example with a forged Version Negotiation
-packet. The attempt then continues as an ordinary QUIC connection
-attempt, which costs the client its normal handshake retransmissions,
-but no more. The protections against version downgrade in <span>[<a href="#QUIC" class="cite xref">QUIC</a>]</span> and
-<span>[<a href="#QUIC-VN" class="cite xref">QUIC-VN</a>]</span> still apply.<a href="#section-7-3" class="pilcrow">¶</a></p>
-<p id="section-7-4">An attacker that can forge ICMP messages can make the client abandon
-the attempt early, which also leaves the client on TCP.<a href="#section-7-4" class="pilcrow">¶</a></p>
-<p id="section-7-5">A client sends an optimistic attempt to the address it resolved for the
-origin. An attacker that controls the DNS for a name, and can make a
-client connect to that name, can direct a handshake flight at any
-address. The same attacker can already do this, with retransmissions,
-by publishing an HTTPS record that lists "h3". Optimistic QUIC sends
-less, because it never retransmits.<a href="#section-7-5" class="pilcrow">¶</a></p>
-<p id="section-7-6">As with any connection attempt in <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>, the client <span class="bcp14">MUST NOT</span> reuse
-key shares, connection IDs or Initial packets across the optimistic
-attempt and other attempts.<a href="#section-7-6" class="pilcrow">¶</a></p>
+<p id="section-5-1">The client authenticates the server as for any HTTP/3 connection
+(<span><a href="https://rfc-editor.org/rfc/rfc9114#section-3.1" class="relref">Section 3.1</a> of [<a href="#HTTP3" class="cite xref">HTTP3</a>]</span>). The TCP attempts run as they would without
+the optimistic attempt. An attacker that blocks the optimistic attempt
+leaves the client on TCP.<a href="#section-5-1" class="pilcrow">¶</a></p>
+<p id="section-5-2">An attacker that can inject a packet, such as a Version Negotiation
+packet, can turn the optimistic attempt into an ordinary QUIC
+connection attempt. The attempt then costs as much as any QUIC
+connection attempt, but no more.<a href="#section-5-2" class="pilcrow">¶</a></p>
+<p id="section-5-3">An attacker that controls the DNS for a name can direct an optimistic
+attempt at any address. The same attacker can already do this, with
+retransmissions, by publishing an HTTPS record that lists "h3".<a href="#section-5-3" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="privacy">
-<section id="section-8">
+<div id="privacy-considerations">
+<section id="section-6">
       <h2 id="name-privacy-considerations">
-<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-privacy-considerations" class="section-name selfRef">Privacy Considerations</a>
       </h2>
-<p id="section-8-1">The Initial packets of a QUIC connection are protected with keys that
-any observer can derive (<span><a href="https://rfc-editor.org/rfc/rfc9001#section-5.2" class="relref">Section 5.2</a> of [<a href="#QUIC-TLS" class="cite xref">QUIC-TLS</a>]</span>). The optimistic
-attempt therefore exposes the same information as a TLS ClientHello
-over TCP, such as the server name, to the same observers.<a href="#section-8-1" class="pilcrow">¶</a></p>
-<p id="section-8-2">The optimistic attempt goes to an address that the client would
-contact anyway over TCP. It does not tell an observer about any
-destination it would not otherwise learn about.<a href="#section-8-2" class="pilcrow">¶</a></p>
-<p id="section-8-3">An observer can tell that a client implements Optimistic QUIC, because
-the client sends QUIC to servers that never advertised it. This adds to
-what an observer can learn about the client software.<a href="#section-8-3" class="pilcrow">¶</a></p>
-<p id="section-8-4">State about failed optimistic attempts, if a client keeps it, reveals
-which origins a client has visited. It is handled as described in
-<a href="#outcome" class="auto internal xref">Section 4.5</a>.<a href="#section-8-4" class="pilcrow">¶</a></p>
+<p id="section-6-1">Initial packets are protected with keys that any observer can derive
+(<span><a href="https://rfc-editor.org/rfc/rfc9001#section-5.2" class="relref">Section 5.2</a> of [<a href="#QUIC-TLS" class="cite xref">QUIC-TLS</a>]</span>). An optimistic attempt therefore reveals
+the same information, such as the server name, as a TLS ClientHello
+over TCP.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<p id="section-6-2">An observer can tell that a client makes optimistic attempts, because
+it sends QUIC to servers that never advertised it.<a href="#section-6-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="iana-considerations">
+<section id="section-7">
+      <h2 id="name-iana-considerations">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-7-1">This document has no IANA actions.<a href="#section-7-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="implementation-status">
-<section id="section-9">
+<section id="section-8">
       <h2 id="name-implementation-status">
-<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-implementation-status" class="section-name selfRef">Implementation Status</a>
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-implementation-status" class="section-name selfRef">Implementation Status</a>
       </h2>
-<p id="section-9-1"><strong>RFC Editor's note:</strong> Please remove this section prior to publication.<a href="#section-9-1" class="pilcrow">¶</a></p>
-<p id="section-9-2">This section records the status of known implementations, as described
-in <span>[<a href="#IMPL-STATUS" class="cite xref">IMPL-STATUS</a>]</span>.<a href="#section-9-2" class="pilcrow">¶</a></p>
-<p id="section-9-3">Firefox implements Optimistic QUIC behind a preference that is off by
-default <span>[<a href="#FF-1914201" class="cite xref">FF-1914201</a>]</span>. The implementation spans three components:<a href="#section-9-3" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-9-4.1">
-          <p id="section-9-4.1.1">neqo, Firefox's QUIC implementation, adds an option for a single
-handshake flight. A client with this option closes the connection,
-without sending anything, when the first PTO expires before it has
-received any packet <span>[<a href="#NEQO-4401" class="cite xref">NEQO-4401</a>]</span>.<a href="#section-9-4.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-9-4.2">
-          <p id="section-9-4.2.1">happy-eyeballs, Firefox's implementation of <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>, adds one
-optimistic HTTP/3 attempt when there is no Alt-Svc entry and no
-ServiceMode HTTPS record. The attempt goes to the first address of
-the preferred address family and does not delay other attempts
-<span>[<a href="#HE-167" class="cite xref">HE-167</a>]</span>.<a href="#section-9-4.2.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="section-9-4.3">
-          <p id="section-9-4.3.1">Firefox itself counts the outcome of every HTTP/3 attempt by its
-signal. A failed optimistic attempt does not exclude HTTP/3 for the
-origin.<a href="#section-9-4.3.1" class="pilcrow">¶</a></p>
-</li>
-      </ul>
-<p id="section-9-5">At the time of writing, these changes are under review.<a href="#section-9-5" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="iana">
-<section id="section-10">
-      <h2 id="name-iana-considerations">
-<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
-      </h2>
-<p id="section-10-1">This document has no IANA actions.<a href="#section-10-1" class="pilcrow">¶</a></p>
+<p id="section-8-1"><strong>RFC Editor's note:</strong> Please remove this section prior to publication.<a href="#section-8-1" class="pilcrow">¶</a></p>
+<p id="section-8-2">This section follows <span>[<a href="#IMPL-STATUS" class="cite xref">IMPL-STATUS</a>]</span>. Firefox implements optimistic
+attempts behind a preference that is off by default. The single
+handshake flight is in neqo <span>[<a href="#NEQO-4401" class="cite xref">NEQO-4401</a>]</span>, and the optimistic attempt
+is in happy-eyeballs <span>[<a href="#HE-167" class="cite xref">HE-167</a>]</span>. Both are under review.<a href="#section-8-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="sec-combined-references">
-<section id="section-11">
+<section id="section-9">
       <h2 id="name-references">
-<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-references" class="section-name selfRef">References</a>
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-references" class="section-name selfRef">References</a>
       </h2>
 <div id="sec-normative-references">
-<section id="section-11.1">
+<section id="section-9.1">
         <h3 id="name-normative-references">
-<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+<a href="#section-9.1" class="section-number selfRef">9.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
         </h3>
 <dl class="references">
 <dt id="ALTSVC">[ALTSVC]</dt>
@@ -1836,10 +1469,6 @@ origin.<a href="#section-9-4.3.1" class="pilcrow">¶</a></p>
         <dd>
 <span class="refAuthor">Iyengar, J., Ed.</span> and <span class="refAuthor">I. Swett, Ed.</span>, <span class="refTitle">"QUIC Loss Detection and Congestion Control"</span>, <span class="seriesInfo">RFC 9002</span>, <span class="seriesInfo">DOI 10.17487/RFC9002</span>, <time datetime="2021-05" class="refDate">May 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9002">https://www.rfc-editor.org/rfc/rfc9002</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="QUIC-TLS">[QUIC-TLS]</dt>
-        <dd>
-<span class="refAuthor">Thomson, M., Ed.</span> and <span class="refAuthor">S. Turner, Ed.</span>, <span class="refTitle">"Using TLS to Secure QUIC"</span>, <span class="seriesInfo">RFC 9001</span>, <span class="seriesInfo">DOI 10.17487/RFC9001</span>, <time datetime="2021-05" class="refDate">May 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9001">https://www.rfc-editor.org/rfc/rfc9001</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="RFC2119">[RFC2119]</dt>
         <dd>
 <span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc2119">https://www.rfc-editor.org/rfc/rfc2119</a>&gt;</span>. </dd>
@@ -1856,102 +1485,38 @@ origin.<a href="#section-9-4.3.1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="sec-informative-references">
-<section id="section-11.2">
+<section id="section-9.2">
         <h3 id="name-informative-references">
-<a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+<a href="#section-9.2" class="section-number selfRef">9.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
         </h3>
 <dl class="references">
-<dt id="ADOPTION">[ADOPTION]</dt>
-        <dd>
-<span class="refAuthor">Thaler, D., Ed.</span>, <span class="refTitle">"Planning for Protocol Adoption and Subsequent Transitions"</span>, <span class="seriesInfo">RFC 8170</span>, <span class="seriesInfo">DOI 10.17487/RFC8170</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8170">https://www.rfc-editor.org/rfc/rfc8170</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="CHROME-68">[CHROME-68]</dt>
-        <dd>
-<span class="refAuthor">Google</span>, <span class="refTitle">"A secure web is here to stay"</span>, <time datetime="2018-02-08" class="refDate">8 February 2018</time>, <span>&lt;<a href="https://security.googleblog.com/2018/02/a-secure-web-is-here-to-stay.html">https://security.googleblog.com/2018/02/a-secure-web-is-here-to-stay.html</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="CHROME-90">[CHROME-90]</dt>
         <dd>
 <span class="refAuthor">Google</span>, <span class="refTitle">"A safer default for navigation: HTTPS"</span>, <time datetime="2021-03-23" class="refDate">23 March 2021</time>, <span>&lt;<a href="https://blog.chromium.org/2021/03/a-safer-default-for-navigation-https.html">https://blog.chromium.org/2021/03/a-safer-default-for-navigation-https.html</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="CHROME-115">[CHROME-115]</dt>
-        <dd>
-<span class="refAuthor">Thompson, C.</span>, <span class="refTitle">"Intent to Ship: HTTPS Upgrades"</span>, <time datetime="2023-05-24" class="refDate">24 May 2023</time>, <span>&lt;<a href="https://groups.google.com/a/chromium.org/g/blink-dev/c/cAS525en8XE">https://groups.google.com/a/chromium.org/g/blink-dev/c/cAS525en8XE</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="CHROME-154">[CHROME-154]</dt>
-        <dd>
-<span class="refAuthor">Thompson, C.</span>, <span class="refAuthor">Acer, M. E.</span>, <span class="refAuthor">Chen, S.</span>, <span class="refAuthor">DeBlasio, J.</span>, <span class="refAuthor">Stark, E.</span>, and <span class="refAuthor">D. Adrian</span>, <span class="refTitle">"HTTPS by default"</span>, <time datetime="2025-10-28" class="refDate">28 October 2025</time>, <span>&lt;<a href="https://blog.google/security/https-by-defau/">https://blog.google/security/https-by-defau/</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="CONNECT-UDP">[CONNECT-UDP]</dt>
-        <dd>
-<span class="refAuthor">Schinazi, D.</span>, <span class="refTitle">"Proxying UDP in HTTP"</span>, <span class="seriesInfo">RFC 9298</span>, <span class="seriesInfo">DOI 10.17487/RFC9298</span>, <time datetime="2022-08" class="refDate">August 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9298">https://www.rfc-editor.org/rfc/rfc9298</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="ECDHE-MLKEM">[ECDHE-MLKEM]</dt>
         <dd>
 <span class="refAuthor">Kwiatkowski, K.</span>, <span class="refAuthor">Kampanakis, P.</span>, <span class="refAuthor">Westerbaan, B.</span>, and <span class="refAuthor">D. Stebila</span>, <span class="refTitle">"Post-quantum hybrid ECDHE-MLKEM Key Agreement for TLSv1.3"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-ietf-tls-ecdhe-mlkem-05</span>, <time datetime="2026-05-26" class="refDate">26 May 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-ietf-tls-ecdhe-mlkem-05">https://datatracker.ietf.org/doc/html/draft-ietf-tls-ecdhe-mlkem-05</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="ECH">[ECH]</dt>
-        <dd>
-<span class="refAuthor">Rescorla, E.</span>, <span class="refAuthor">Oku, K.</span>, <span class="refAuthor">Sullivan, N.</span>, and <span class="refAuthor">C. A. Wood</span>, <span class="refTitle">"TLS Encrypted Client Hello"</span>, <span class="seriesInfo">RFC 9849</span>, <span class="seriesInfo">DOI 10.17487/RFC9849</span>, <time datetime="2026-03" class="refDate">March 2026</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9849">https://www.rfc-editor.org/rfc/rfc9849</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-1914201">[FF-1914201]</dt>
-        <dd>
-<span class="refAuthor">Mozilla</span>, <span class="refTitle">"Optimistic HTTP/3"</span>, <span>&lt;<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1914201">https://bugzilla.mozilla.org/show_bug.cgi?id=1914201</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-H3-SHARE">[FF-H3-SHARE]</dt>
-        <dd>
-<span class="refAuthor">Mozilla</span>, <span class="refTitle">"GLAM: networking.http_response_version"</span>, <span>&lt;<a href="https://glam.telemetry.mozilla.org/fog/probe/networking_http_response_version/explore">https://glam.telemetry.mozilla.org/fog/probe/networking_http_response_version/explore</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-IETF126">[FF-IETF126]</dt>
-        <dd>
-<span class="refAuthor">Inden, M.</span>, <span class="refTitle">"A Browser's Perspective: Firefox Networking Telemetry"</span>, <span class="seriesInfo">IETF 126 MAPRG</span>, <time datetime="2026-07" class="refDate">July 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/meeting/126/materials/slides-126-maprg-updated-a-browsers-perspective-surprises-and-insights-from-firefox-networking-telemetry">https://datatracker.ietf.org/meeting/126/materials/slides-126-maprg-updated-a-browsers-perspective-surprises-and-insights-from-firefox-networking-telemetry</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="FF-IETF127">[FF-IETF127]</dt>
         <dd>
-<span class="refAuthor">Inden, M.</span>, <span class="refTitle">"Happy Eyeballs v3 in Firefox: update since IETF 126"</span>, <span class="seriesInfo">IETF 127 HAPPY</span>, <time datetime="2026-11-16" class="refDate">16 November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/meeting/127/materials/slides-127-happy-firefox-partial-rollout-report-01">https://datatracker.ietf.org/meeting/127/materials/slides-127-happy-firefox-partial-rollout-report-01</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-SETUP">[FF-SETUP]</dt>
-        <dd>
-<span class="refAuthor">Inden, M.</span>, <span class="refTitle">"Save a round trip: With HTTP/3 and Happy Eyeballs v3"</span>, <span class="seriesInfo">performance.now() 2026, Amsterdam</span>, <time datetime="2026-11-20" class="refDate">20 November 2026</time>, <span>&lt;<a href="https://mxinden-bot.github.io/slides/15-perfnow/">https://mxinden-bot.github.io/slides/15-perfnow/</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-WIN10-HTTPS">[FF-WIN10-HTTPS]</dt>
-        <dd>
-<span class="refAuthor">Mozilla</span>, <span class="refTitle">"Add pref for resolving HTTPS records using native resolver on win 10"</span>, <time datetime="2024-01-08" class="refDate">8 January 2024</time>, <span>&lt;<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1873461">https://bugzilla.mozilla.org/show_bug.cgi?id=1873461</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="FF-WIN10-STUB">[FF-WIN10-STUB]</dt>
-        <dd>
-<span class="refAuthor">Mozilla</span>, <span class="refTitle">"best-effort HTTPS RR stub resolver on &lt;= Windows 10 (work around broken DnsQuery_A)"</span>, <time datetime="2026-07-17" class="refDate">17 July 2026</time>, <span>&lt;<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=2055908">https://bugzilla.mozilla.org/show_bug.cgi?id=2055908</a>&gt;</span>. </dd>
+<span class="refAuthor">Inden, M.</span>, <span class="refTitle">"Happy Eyeballs v3 in Firefox: update since IETF 126"</span>, <time datetime="2026-11-16" class="refDate">16 November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/meeting/127/materials/slides-127-happy-firefox-partial-rollout-report-01">https://datatracker.ietf.org/meeting/127/materials/slides-127-happy-firefox-partial-rollout-report-01</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="FIREFOX-136">[FIREFOX-136]</dt>
         <dd>
 <span class="refAuthor">Mozilla</span>, <span class="refTitle">"Firefox 136.0 Release Notes"</span>, <time datetime="2025-03-04" class="refDate">4 March 2025</time>, <span>&lt;<a href="https://www.mozilla.org/en-US/firefox/136.0/releasenotes/">https://www.mozilla.org/en-US/firefox/136.0/releasenotes/</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="HAPPY-IETF127-MINUTES">[HAPPY-IETF127-MINUTES]</dt>
-        <dd>
-<span class="refAuthor">IETF HAPPY Working Group</span>, <span class="refTitle">"HAPPY Working Group, IETF 127, Minutes"</span>, <time datetime="2026-11-16" class="refDate">16 November 2026</time>, <span>&lt;<a href="https://github.com/ietf-wg-happy/wg-materials/blob/main/ietf127/minutes.md">https://github.com/ietf-wg-happy/wg-materials/blob/main/ietf127/minutes.md</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="HE-167">[HE-167]</dt>
         <dd>
 <span class="refAuthor">Mozilla</span>, <span class="refTitle">"Optimistic QUIC"</span>, <span>&lt;<a href="https://github.com/mozilla/happy-eyeballs/pull/167">https://github.com/mozilla/happy-eyeballs/pull/167</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="HEV2">[HEV2]</dt>
-        <dd>
-<span class="refAuthor">Schinazi, D.</span> and <span class="refAuthor">T. Pauly</span>, <span class="refTitle">"Happy Eyeballs Version 2: Better Connectivity Using Concurrency"</span>, <span class="seriesInfo">RFC 8305</span>, <span class="seriesInfo">DOI 10.17487/RFC8305</span>, <time datetime="2017-12" class="refDate">December 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc8305">https://www.rfc-editor.org/rfc/rfc8305</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="HSTS">[HSTS]</dt>
         <dd>
 <span class="refAuthor">Hodges, J.</span>, <span class="refAuthor">Jackson, C.</span>, and <span class="refAuthor">A. Barth</span>, <span class="refTitle">"HTTP Strict Transport Security (HSTS)"</span>, <span class="seriesInfo">RFC 6797</span>, <span class="seriesInfo">DOI 10.17487/RFC6797</span>, <time datetime="2012-11" class="refDate">November 2012</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc6797">https://www.rfc-editor.org/rfc/rfc6797</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="HTTP">[HTTP]</dt>
-        <dd>
-<span class="refAuthor">Fielding, R., Ed.</span>, <span class="refAuthor">Nottingham, M., Ed.</span>, and <span class="refAuthor">J. Reschke, Ed.</span>, <span class="refTitle">"HTTP Semantics"</span>, <span class="seriesInfo">STD 97</span>, <span class="seriesInfo">RFC 9110</span>, <span class="seriesInfo">DOI 10.17487/RFC9110</span>, <time datetime="2022-06" class="refDate">June 2022</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9110">https://www.rfc-editor.org/rfc/rfc9110</a>&gt;</span>. </dd>
-<dd class="break"></dd>
 <dt id="IMPL-STATUS">[IMPL-STATUS]</dt>
         <dd>
 <span class="refAuthor">Sheffer, Y.</span> and <span class="refAuthor">A. Farrel</span>, <span class="refTitle">"Improving Awareness of Running Code: The Implementation Status Section"</span>, <span class="seriesInfo">BCP 205</span>, <span class="seriesInfo">RFC 7942</span>, <span class="seriesInfo">DOI 10.17487/RFC7942</span>, <time datetime="2016-07" class="refDate">July 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc7942">https://www.rfc-editor.org/rfc/rfc7942</a>&gt;</span>. </dd>
-<dd class="break"></dd>
-<dt id="LE-2016">[LE-2016]</dt>
-        <dd>
-<span class="refAuthor">Aas, J.</span>, <span class="refTitle">"Progress Towards 100% HTTPS, June 2016"</span>, <time datetime="2016-06-22" class="refDate">22 June 2016</time>, <span>&lt;<a href="https://letsencrypt.org/2016/06/22/https-progress-june-2016">https://letsencrypt.org/2016/06/22/https-progress-june-2016</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="NEQO-4401">[NEQO-4401]</dt>
         <dd>
@@ -1961,9 +1526,9 @@ origin.<a href="#section-9-4.3.1" class="pilcrow">¶</a></p>
         <dd>
 <span class="refAuthor">Akiwate, G.</span>, <span class="refAuthor">Flack, P.</span>, and <span class="refAuthor">S. Cheshire</span>, <span class="refTitle">"Optimistic DNS"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-gakiwate-dnsop-optimistic-dns-01</span>, <time datetime="2026-11-01" class="refDate">1 November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-gakiwate-dnsop-optimistic-dns-01">https://datatracker.ietf.org/doc/html/draft-gakiwate-dnsop-optimistic-dns-01</a>&gt;</span>. </dd>
 <dd class="break"></dd>
-<dt id="QUIC-VN">[QUIC-VN]</dt>
+<dt id="QUIC-TLS">[QUIC-TLS]</dt>
         <dd>
-<span class="refAuthor">Schinazi, D.</span> and <span class="refAuthor">E. Rescorla</span>, <span class="refTitle">"Compatible Version Negotiation for QUIC"</span>, <span class="seriesInfo">RFC 9368</span>, <span class="seriesInfo">DOI 10.17487/RFC9368</span>, <time datetime="2023-05" class="refDate">May 2023</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9368">https://www.rfc-editor.org/rfc/rfc9368</a>&gt;</span>. </dd>
+<span class="refAuthor">Thomson, M., Ed.</span> and <span class="refAuthor">S. Turner, Ed.</span>, <span class="refTitle">"Using TLS to Secure QUIC"</span>, <span class="seriesInfo">RFC 9001</span>, <span class="seriesInfo">DOI 10.17487/RFC9001</span>, <time datetime="2021-05" class="refDate">May 2021</time>, <span>&lt;<a href="https://www.rfc-editor.org/rfc/rfc9001">https://www.rfc-editor.org/rfc/rfc9001</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="TLS">[TLS]</dt>
       <dd>
@@ -1974,135 +1539,17 @@ origin.<a href="#section-9-4.3.1" class="pilcrow">¶</a></p>
 </div>
 </section>
 </div>
-<div id="https-precedent">
-<section id="appendix-A">
-      <h2 id="name-precedent-https-by-default">
-<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-precedent-https-by-default" class="section-name selfRef">Precedent: HTTPS by Default</a>
-      </h2>
-<p id="appendix-A-1">The web made a change like this one when it moved from HTTP to HTTPS.
-At first, origins opted in to HTTPS, with redirects and with HTTP Strict
-Transport Security <span>[<a href="#HSTS" class="cite xref">HSTS</a>]</span>. Later, browsers tried HTTPS first, and an
-origin opted out by not offering it.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
-<span id="name-steps-towards-https-by-defa"></span><table class="center" id="table-1">
-        <caption>
-<a href="#table-1" class="selfRef">Table 1</a>:
-<a href="#name-steps-towards-https-by-defa" class="selfRef">Steps towards HTTPS by default</a>
-        </caption>
-<thead>
-          <tr>
-            <th class="text-left" rowspan="1" colspan="1">Year</th>
-            <th class="text-left" rowspan="1" colspan="1">Step</th>
-            <th class="text-left" rowspan="1" colspan="1">HTTPS share of page loads</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2015</td>
-            <td class="text-left" rowspan="1" colspan="1">Let's Encrypt starts issuing free certificates <span>[<a href="#LE-2016" class="cite xref">LE-2016</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1">39.5% (Firefox, December 2015) <span>[<a href="#LE-2016" class="cite xref">LE-2016</a>]</span>
-</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2018</td>
-            <td class="text-left" rowspan="1" colspan="1">Chrome 68 marks all HTTP sites as "not secure" <span>[<a href="#CHROME-68" class="cite xref">CHROME-68</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1"> </td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2020</td>
-            <td class="text-left" rowspan="1" colspan="1"> </td>
-            <td class="text-left" rowspan="1" colspan="1">95% to 99% (Chrome) <span>[<a href="#CHROME-154" class="cite xref">CHROME-154</a>]</span>
-</td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2021</td>
-            <td class="text-left" rowspan="1" colspan="1">Chrome 90 uses HTTPS by default for addresses typed into the address bar <span>[<a href="#CHROME-90" class="cite xref">CHROME-90</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1"> </td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2023</td>
-            <td class="text-left" rowspan="1" colspan="1">Chrome 115 upgrades main-frame navigations to HTTPS, with fallback to HTTP <span>[<a href="#CHROME-115" class="cite xref">CHROME-115</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1"> </td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2025</td>
-            <td class="text-left" rowspan="1" colspan="1">Firefox 136 upgrades page loads to HTTPS by default, with fallback to HTTP <span>[<a href="#FIREFOX-136" class="cite xref">FIREFOX-136</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1"> </td>
-          </tr>
-          <tr>
-            <td class="text-left" rowspan="1" colspan="1">2026</td>
-            <td class="text-left" rowspan="1" colspan="1">Chrome 154 asks before loading HTTP sites <span>[<a href="#CHROME-154" class="cite xref">CHROME-154</a>]</span>
-</td>
-            <td class="text-left" rowspan="1" colspan="1">89% (Firefox desktop) <span>[<a href="#FF-IETF126" class="cite xref">FF-IETF126</a>]</span>
-</td>
-          </tr>
-        </tbody>
-      </table>
-<p id="appendix-A-3">Browsers waited for a high HTTPS share before they tried HTTPS first.
-In Firefox Release, HTTP/3 carried between 30% and 34% of HTTP
-responses in versions 157 to 160 <span>[<a href="#FF-H3-SHARE" class="cite xref">FF-H3-SHARE</a>]</span>, close to the HTTPS
-share of 2015. Unlike the upgrades to HTTPS, Optimistic QUIC does not
-change the origin or the security of a connection, only its transport,
-and it races TCP instead of replacing it. A failed attempt therefore
-does not delay the connection, which allows clients to deploy it at a
-lower HTTP/3 share.<a href="#appendix-A-3" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="open-questions">
-<section id="appendix-B">
-      <h2 id="name-open-questions">
-<a href="#name-open-questions" class="section-name selfRef">Open Questions</a>
-      </h2>
-<ul class="normal">
-<li class="normal" id="appendix-B-1.1">
-          <p id="appendix-B-1.1.1">Should a client that succeeded with an optimistic attempt remember
-that the origin supports HTTP/3, as if it had received an Alt-Svc
-header field? This would save attempts over TCP, but would treat the
-absence of a signal as a signal.<a href="#appendix-B-1.1.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.2">
-          <p id="appendix-B-1.2.1">Should clients remember failed attempts, and for how long?<a href="#appendix-B-1.2.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.3">
-          <p id="appendix-B-1.3.1">Alt-Svc has no dedicated way to say that an origin does not want
-HTTP/3. Is an Alt-Svc header field that lists only other protocols
-enough, or does this need a new parameter?<a href="#appendix-B-1.3.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.4">
-          <p id="appendix-B-1.4.1">Should a client abandon an optimistic attempt when an HTTPS record
-without "h3" arrives after the attempt started?<a href="#appendix-B-1.4.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.5">
-          <p id="appendix-B-1.5.1">Should the exemption from the Connection Attempt Delay be specified
-here, or in <span>[<a href="#HEV3" class="cite xref">HEV3</a>]</span>?<a href="#appendix-B-1.5.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.6">
-          <p id="appendix-B-1.6.1">Is one optimistic attempt per connection establishment right, or
-should a client try one address per address family?<a href="#appendix-B-1.6.1" class="pilcrow">¶</a></p>
-</li>
-        <li class="normal" id="appendix-B-1.7">
-          <p id="appendix-B-1.7.1">Does Optimistic QUIC apply beyond HTTP, to other application
-protocols over QUIC?<a href="#appendix-B-1.7.1" class="pilcrow">¶</a></p>
-</li>
-      </ul>
-</section>
-</div>
 <div id="acknowledgments">
-<section id="appendix-C">
+<section id="appendix-A">
       <h2 id="name-acknowledgments">
 <a href="#name-acknowledgments" class="section-name selfRef">Acknowledgments</a>
       </h2>
-<p id="appendix-C-1">Ben Schwartz raised the concern about gradual deployment of HTTP/3 at
-IETF 127. Martin Thomson reviewed the single handshake flight in neqo,
-and Kershaw Chang reviewed the optimistic attempt in happy-eyeballs.<a href="#appendix-C-1" class="pilcrow">¶</a></p>
+<p id="appendix-A-1">Ben Schwartz raised the concern about gradual deployment. Martin
+Thomson and Kershaw Chang reviewed the implementation.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="authors-addresses">
-<section id="appendix-D">
+<section id="appendix-B">
       <h2 id="name-authors-address">
 <a href="#name-authors-address" class="section-name selfRef">Author's Address</a>
       </h2>
