@@ -7,11 +7,10 @@
 <title>Optimistic QUIC: Attempting HTTP/3 Without a Signal</title>
 <meta content="Max Inden" name="author">
 <meta content="
-       A client that has no signal that an origin supports HTTP/3 uses TCP to
-connect to it. This document describes how a client can also attempt
-HTTP/3 in that case, in parallel with TCP. The attempt sends one
-handshake flight and stops if the server does not answer, which limits
-the cost when the server does not support QUIC. 
+       Clients use HTTP/3 only after a server advertises it. This document
+lets a client try HTTP/3 without such an advertisement, in parallel
+with TCP. The client sends one QUIC handshake flight and gives up if
+the server does not answer. 
     " name="description">
 <meta content="xml2rfc 3.35.0" name="generator">
 <meta content="quic" name="keyword">
@@ -1082,11 +1081,10 @@ svg {
 <h1 id="title">Optimistic QUIC: Attempting HTTP/3 Without a Signal</h1>
 <section id="section-abstract">
       <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
-<p id="section-abstract-1">A client that has no signal that an origin supports HTTP/3 uses TCP to
-connect to it. This document describes how a client can also attempt
-HTTP/3 in that case, in parallel with TCP. The attempt sends one
-handshake flight and stops if the server does not answer, which limits
-the cost when the server does not support QUIC.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-1">Clients use HTTP/3 only after a server advertises it. This document
+lets a client try HTTP/3 without such an advertisement, in parallel
+with TCP. The client sends one QUIC handshake flight and gives up if
+the server does not answer.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
 </section>
 <section class="note rfcEditorRemove" id="section-note.1">
       <h2 id="name-about-this-document">
