@@ -1,13 +1,31 @@
-# Internet-Draft Template Repository
+<!-- regenerate: on (set to off if you edit this file) -->
 
-Use this repository as a template if you want to start working on
-[IETF](https://www.ietf.org/) documents. [Click here to create a new repository using the
-template](https://github.com/martinthomson/internet-draft-template/generate).
-Make sure to check "Include all branches", or you will need to enable GitHub Pages manually.
+# Optimistic QUIC: Attempting HTTP/3 Without a Signal
 
-[Read the
-instructions](https://github.com/martinthomson/i-d-template/blob/main/doc/TEMPLATE.md)
-for more information.
+This is the working area for the individual Internet-Draft, "Optimistic QUIC: Attempting HTTP/3 Without a Signal".
 
-Once you have created your own repository, start work by
-[renaming the `draft-todo-yourname-protocol.md` file](../../edit/main/draft-todo-yourname-protocol.md).
+* [Editor's Copy](https://mxinden-bot.github.io/draft-inden-happy-optimistic-quic/#go.draft-inden-happy-optimistic-quic.html)
+* [Datatracker Page](https://datatracker.ietf.org/doc/draft-inden-happy-optimistic-quic)
+* [Individual Draft](https://datatracker.ietf.org/doc/html/draft-inden-happy-optimistic-quic)
+* [Compare Editor's Copy to Individual Draft](https://mxinden-bot.github.io/draft-inden-happy-optimistic-quic/#go.draft-inden-happy-optimistic-quic.diff)
+
+
+## Contributing
+
+See the
+[guidelines for contributions](https://github.com/mxinden-bot/draft-inden-happy-optimistic-quic/blob/main/CONTRIBUTING.md).
+
+The contributing file also has tips on how to make contributions, if you
+don't already know how to do that.
+
+## Command Line Usage
+
+Formatted text and HTML versions of the draft can be built using `make`.
+
+```sh
+$ make
+```
+
+Command line usage requires that you have the necessary software installed.  See
+[the instructions](https://github.com/martinthomson/i-d-template/blob/main/doc/SETUP.md).
+
